@@ -37,8 +37,13 @@ export class LiveInterview {
   rotationTimer?: ReturnType<typeof setTimeout>;
   rotationDue = 0;
   firstDisconnect = '';
-  earlyBridgeUsed = false;
-  answeredTurns = 0;
+  lastRecovery = -Infinity;
+  lastInbound?: number;
+  serverEvents = 0;
+  inputFragments = 0;
+  connectedAt?: number;
+  consumedHandle?: string;
+  continuingAnswer = false;
   cancelRotation() {
     clearTimeout(this.rotationTimer);
     this.rotationTimer = undefined;
@@ -88,13 +93,25 @@ export class LiveInterview {
           ? 'mic'
           : 'opening';
     const detail = [
-      'WS ' + code,
+      code ? 'WS ' + code : 'Socket error (no close event)',
       result.kind,
       resuming ? 'resume' : 'new',
       stage,
       'out ' + this.sent,
       'in ' + this.received,
       Math.floor((performance.now() - this.openedAt) / 1000) + 's',
+      'events ' + this.serverEvents,
+      'speechText ' + this.inputFragments,
+      'lastRx ' +
+        (this.lastInbound === undefined
+          ? 'none'
+          : Math.round((performance.now() - this.lastInbound) / 1000) + 's'),
+      'micMs ' + this.sent * 40,
+      'liveMs ' +
+        (this.connectedAt === undefined
+          ? 0
+          : Math.round(performance.now() - this.connectedAt)),
+      'checkpoint ' + (this.handle ? 'yes' : 'no'),
     ].join(' · ');
     const rejectedSetup =
       resuming &&
@@ -106,26 +123,34 @@ export class LiveInterview {
       ? ' · prior ' + this.firstDisconnect
       : '';
     if (result.kind === 'transport' && this.session && this.retries < 8) {
-      this.firstDisconnect = detail;
-      // A single early transport loss after the opening question can continue
-      // from text. Never automatically start over after policy or quota errors.
-      const question =
+      const hasHistory = !!(
+        this.history.length ||
         this.pending.interviewer.trim() ||
-        this.history.at(-1)?.speaker === 'interviewer';
-      if (
-        code !== 1013 &&
-        !this.earlyBridgeUsed &&
-        !this.answeredTurns &&
-        question &&
-        !this.pending.candidate.trim() &&
-        performance.now() - this.openedAt < 60000
-      ) {
-        this.earlyBridgeUsed = true;
-        void this.reconnect(true);
+        this.pending.candidate.trim()
+      );
+      // A recovered socket that failed before model audio must not cascade
+      // into another resume handshake. Use the consented transcript once.
+      const transcript =
+        hasHistory &&
+        (resuming ||
+          !this.received ||
+          !this.handle ||
+          performance.now() - this.openedAt < 60000 ||
+          !!this.pending.candidate.trim());
+      if (transcript) this.forgetHandle();
+      if (performance.now() - this.lastRecovery < 30000) {
+        this.fail(
+          'Connection dropped again. Automatic recovery paused. [' +
+            detail +
+            first +
+            ']',
+        );
         return;
       }
-      if (this.handle) {
-        void this.reconnect();
+      if (code !== 1013 && (transcript || this.handle)) {
+        this.firstDisconnect = detail;
+        this.lastRecovery = performance.now();
+        void this.reconnect(transcript);
         return;
       }
     }
@@ -199,7 +224,10 @@ export class LiveInterview {
   }
   async connect() {
     const generation = ++this.generation;
-    const resuming = !!this.handle;
+    const requestedHandle = this.handle;
+    const resuming = !!requestedHandle;
+    this.connectedAt = this.lastInbound = undefined;
+    this.serverEvents = this.inputFragments = 0;
     this.sent = this.received = 0;
     this.openedAt = performance.now();
     const response = await fetch('/api/live-token', {
@@ -261,9 +289,8 @@ export class LiveInterview {
             clearTimeout(this.socketErrorTimer);
             this.socketErrorTimer = undefined;
             this.socketErrorTimer = setTimeout(() => {
-              if (generation === this.generation)
-                this.closed(1006, '', resuming);
-            }, 500);
+              if (generation === this.generation) this.closed(0, '', resuming);
+            }, 1500);
           },
           onclose: (e) => {
             if (generation !== this.generation || this.stopped) return;
@@ -276,7 +303,15 @@ export class LiveInterview {
         return;
       }
       this.session = session;
-      if (resuming || this.history.at(-1)?.speaker === 'interviewer') {
+      this.connectedAt = performance.now();
+      this.consumedHandle = requestedHandle;
+      if (requestedHandle && this.handle === requestedHandle)
+        this.forgetHandle();
+      if (
+        resuming ||
+        this.continuingAnswer ||
+        this.history.at(-1)?.speaker === 'interviewer'
+      ) {
         // The last question is still outstanding. Don't ask a second question.
         // Recent conversation is already included in the constrained prompt.
         this.setState('listening');
@@ -309,8 +344,15 @@ export class LiveInterview {
     }
   }
   message(m: LiveServerMessage) {
+    this.serverEvents++;
+    this.lastInbound = performance.now();
     const update = m.sessionResumptionUpdate;
-    if (update?.resumable && update.newHandle) {
+    if (update?.resumable === false) this.forgetHandle();
+    if (
+      update?.resumable &&
+      update.newHandle &&
+      update.newHandle !== this.consumedHandle
+    ) {
       this.handle = update.newHandle;
       sessionStorage.setItem('resume-v2:' + this.interview.id, this.handle);
     }
@@ -324,8 +366,10 @@ export class LiveInterview {
       this.dropping = false;
       this.setState('listening');
     }
-    if (c?.inputTranscription?.text)
+    if (c?.inputTranscription?.text) {
+      this.inputFragments++;
       this.pending.candidate += c.inputTranscription.text;
+    }
     if (!this.dropping && !c?.interrupted) {
       if (c?.outputTranscription?.text)
         this.pending.interviewer += c.outputTranscription.text;
@@ -367,7 +411,6 @@ export class LiveInterview {
       const replay = this.replay;
       this.replay = undefined;
       if (replay?.speaker === speaker && text === replay.text) continue;
-      if (speaker === 'candidate') this.answeredTurns++;
       const turn = { id: uid(), speaker, text, at: Date.now() };
       this.history = [...this.history.slice(-5), turn];
       this.onTurn(turn);
@@ -385,6 +428,10 @@ export class LiveInterview {
     this.cancelRotation();
     this.setState('reconnecting');
     this.generation++;
+    this.continuingAnswer =
+      fromTranscript &&
+      !!this.pending.candidate.trim() &&
+      !this.pending.interviewer.trim();
     this.flush();
     if (fromTranscript) this.forgetHandle();
     this.session?.close();

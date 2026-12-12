@@ -56,7 +56,7 @@ export function describeClose(code: number, reason: string, resuming: boolean) {
       kind: 'server',
       message: 'The voice service reported an internal error.',
     };
-  if ([1006, 1012, 1013].includes(code))
+  if ([0, 1006, 1012, 1013].includes(code))
     return {
       kind: 'transport',
       message: 'Connection lost or service temporarily unavailable.',

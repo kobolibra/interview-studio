@@ -68,7 +68,7 @@ test('synthetic microphone through actual WebAudio capture and playback', async 
       if (msg.realtimeInput?.audio) {
         expect(replied).toBe(true);
         expect(Buffer.from(msg.realtimeInput.audio.data, 'base64').length).toBe(
-          640,
+          1280,
         );
         packets++;
       }
@@ -111,7 +111,7 @@ test('synthetic microphone through actual WebAudio capture and playback', async 
   await expect(page.getByText('Evidence timeline')).toBeVisible();
 });
 
-for (const trigger of ['transport', 'planned'] as const) {
+for (const trigger of ['transport', 'planned', 'resumed-drop'] as const) {
   test(
     'first question then automatic ' + trigger + ' reconnect',
     async ({ page }) => {
@@ -128,7 +128,8 @@ for (const trigger of ['transport', 'planned'] as const) {
       let sockets = 0,
         openers = 0,
         continued = false,
-        firstPackets = 0;
+        firstPackets = 0,
+        resumedPackets = 0;
       await page.routeWebSocket(/generativelanguage\.googleapis\.com/, (ws) => {
         const n = ++sockets;
         ws.onMessage((raw) => {
@@ -142,7 +143,9 @@ for (const trigger of ['transport', 'planned'] as const) {
               });
               return;
             }
-            expect(msg.setup.sessionResumption.handle).toBeUndefined();
+            if (trigger === 'resumed-drop' && n === 2)
+              expect(msg.setup.sessionResumption.handle).toBe('temporary');
+            else expect(msg.setup.sessionResumption.handle).toBeUndefined();
             ws.send(
               JSON.stringify({ setupComplete: { sessionId: 'fixture' } }),
             );
@@ -183,6 +186,18 @@ for (const trigger of ['transport', 'planned'] as const) {
                   void ws.close({ code: 1012, reason: 'server restart' });
                 else ws.send(JSON.stringify({ goAway: { timeLeft: '4s' } }));
               }
+            } else if (trigger === 'resumed-drop' && n === 2) {
+              resumedPackets++;
+              if (resumedPackets === 5)
+                ws.send(
+                  JSON.stringify({
+                    serverContent: {
+                      inputTranscription: { text: 'My first step was' },
+                    },
+                  }),
+                );
+              if (resumedPackets === 240)
+                void ws.close({ code: 1006, reason: '' });
             } else if (!continued) {
               continued = true;
               ws.send(
@@ -227,10 +242,16 @@ for (const trigger of ['transport', 'planned'] as const) {
       }
       await expect(page.locator('.transcript')).toContainText(
         'How did you validate it?',
-        { timeout: 10000 },
+        { timeout: 22000 },
       );
+      if (trigger === 'resumed-drop') {
+        expect(resumedPackets).toBeGreaterThanOrEqual(240);
+        expect(requests[2].interview.turns.at(-1).text).toBe(
+          'My first step was',
+        );
+      }
       expect(openers).toBe(1);
-      expect(sockets).toBe(trigger === 'planned' ? 3 : 2);
+      expect(sockets).toBe(trigger === 'transport' ? 2 : 3);
       expect(requests.at(-1).resumeHandle).toBeUndefined();
       expect(requests.at(-1).interview.turns[0].text).toBe(
         'What was your role?',

@@ -18,7 +18,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 it.each([44100, 48000, 32000, 16000])(
-  'actual worklet frames exactly 50 packets per second at %i Hz',
+  'actual worklet frames exactly 25 packets per second at %i Hz',
   (rate) => {
     let Processor: any;
     const frames: number[] = [];
@@ -32,7 +32,7 @@ it.each([44100, 48000, 32000, 16000])(
     const proc = new Processor();
     for (let i = 0; i < rate; i += 128)
       proc.process([[new Float32Array(Math.min(rate - i, 128)).fill(0.25)]]);
-    expect(frames).toEqual(Array(50).fill(640));
+    expect(frames).toEqual(Array(25).fill(1280));
   },
 );
 it('does not transmit private records or unconfirmed requirements', () => {
@@ -249,4 +249,48 @@ it('never restarts on a policy close after the opening question', () => {
   live.closed(1008, '', false);
   expect(live.reconnect).not.toHaveBeenCalled();
   expect(live.state).toBe('error');
+});
+it('uses recent text instead of a second resume after 1006 during an answer', async () => {
+  vi.useFakeTimers();
+  const { live, turn } = setup();
+  live.history = [
+    { id: 'q', speaker: 'interviewer', text: 'What did you do?', at: 1 },
+  ];
+  live.session = { close: vi.fn() } as any;
+  live.handle = 'checkpoint';
+  live.sent = 479;
+  live.state = 'listening';
+  live.pending.candidate = 'I checked cash flows';
+  live.connect = vi.fn(async () => {
+    live.session = { close: vi.fn() } as any;
+    live.state = 'listening';
+  });
+  live.closed(1006, '', true);
+  await vi.advanceTimersByTimeAsync(1200);
+  expect(live.handle).toBeUndefined();
+  expect(live.continuingAnswer).toBe(true);
+  expect(turn).toHaveBeenCalledOnce();
+  expect(live.connect).toHaveBeenCalledOnce();
+  live.closed(1006, '', false);
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(live.state).toBe('error');
+  expect(live.connect).toHaveBeenCalledOnce();
+});
+it('retires consumed and invalidated handles', () => {
+  const { live } = setup();
+  live.consumedHandle = 'a';
+  for (const [resumable, newHandle, expected] of [
+    [true, 'a', undefined],
+    [true, 'b', 'b'],
+    [false, '', undefined],
+  ] as const) {
+    live.message({ sessionResumptionUpdate: { resumable, newHandle } } as any);
+    expect(live.handle).toBe(expected);
+  }
+});
+it('distinguishes no close event from browser code 1006', () => {
+  const { live, state } = setup();
+  live.closed(0, '', true);
+  expect(state.mock.lastCall?.[1]).toContain('no close event');
+  expect(state.mock.lastCall?.[1]).not.toContain('1006');
 });

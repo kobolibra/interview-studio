@@ -1,9 +1,9 @@
 // Integrate over fractional input windows, retaining phase across render quanta.
-// 320 signed 16-bit samples per 20 ms frame, including 44.1 kHz input.
+// 640 signed 16-bit samples per 40 ms frame, including 44.1 kHz input.
 class CaptureProcessor extends AudioWorkletProcessor {
  constructor(){
   super();
-  this.frame=new Int16Array(320);
+  this.frame=new Int16Array(640);
   this.offset=0;
   this.ratio=sampleRate/16000;
   this.left=this.ratio;
@@ -21,9 +21,9 @@ class CaptureProcessor extends AudioWorkletProcessor {
     if(this.left<1e-9){
      this.frame[this.offset++]=Math.max(-32768,Math.min(32767,Math.round(this.sum*32767/this.ratio)));
      this.sum=0;this.left=this.ratio;
-     if(this.offset===320){
+     if(this.offset===640){
       this.port.postMessage(this.frame.buffer,[this.frame.buffer]);
-      this.frame=new Int16Array(320);this.offset=0;
+      this.frame=new Int16Array(640);this.offset=0;
      }
     }
    }
