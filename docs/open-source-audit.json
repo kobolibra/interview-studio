@@ -1,0 +1,82 @@
+[
+  {
+    "repo": "ngoanpv/DeepInterview",
+    "url": "https://github.com/ngoanpv/DeepInterview",
+    "updated": "2026-11-16T21:07:04Z",
+    "license": "Apache-2.0",
+    "branch": "main",
+    "archived": false
+  },
+  {
+    "repo": "euron-sde-team/euron-open-real-time-ai-conversation-system",
+    "url": "https://github.com/euron-sde-team/euron-open-real-time-ai-conversation-system",
+    "updated": "2026-10-28T08:09:07Z",
+    "license": "MIT",
+    "branch": "main",
+    "archived": false
+  },
+  {
+    "repo": "mockmate-app/mockmate",
+    "url": "https://github.com/mockmate-app/mockmate",
+    "updated": "2026-03-16T21:00:25Z",
+    "license": "MIT",
+    "branch": "main",
+    "archived": false
+  },
+  {
+    "repo": "adrianhajdin/ai_mock_interviews",
+    "url": "https://github.com/adrianhajdin/ai_mock_interviews",
+    "updated": "2025-03-29T09:58:03Z",
+    "license": null,
+    "branch": "main",
+    "archived": false
+  },
+  {
+    "repo": "google-gemini/live-api-web-console",
+    "url": "https://github.com/google-gemini/live-api-web-console",
+    "updated": "2026-06-21T04:26:51Z",
+    "license": "Apache-2.0",
+    "branch": "main",
+    "archived": false
+  },
+  {
+    "repo": "google-gemini/gemini-live-api-examples",
+    "url": "https://github.com/google-gemini/gemini-live-api-examples",
+    "updated": "2026-12-02T17:37:26Z",
+    "license": null,
+    "branch": "main",
+    "archived": false
+  },
+  {
+    "repo": "GoogleCloudPlatform/generative-ai",
+    "url": "https://github.com/GoogleCloudPlatform/generative-ai",
+    "updated": "2026-12-12T08:43:22Z",
+    "license": "Apache-2.0",
+    "branch": "main",
+    "archived": false
+  },
+  {
+    "repo": "pipecat-ai/pipecat",
+    "url": "https://github.com/pipecat-ai/pipecat",
+    "updated": "2026-12-12T05:59:16Z",
+    "license": "BSD-2-Clause",
+    "branch": "main",
+    "archived": false
+  },
+  {
+    "repo": "livekit/agents",
+    "url": "https://github.com/livekit/agents",
+    "updated": "2026-12-12T07:52:02Z",
+    "license": "Apache-2.0",
+    "branch": "main",
+    "archived": false
+  },
+  {
+    "repo": "NVIDIA/personaplex",
+    "url": "https://github.com/NVIDIA/personaplex",
+    "updated": "2026-11-30T02:03:01Z",
+    "license": "MIT",
+    "branch": "main",
+    "archived": false
+  }
+]
