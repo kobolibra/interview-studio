@@ -5,7 +5,7 @@
 Node 24.24, npm ci from the lockfile, @google/genai 3.9.0. Run npm test, npm run test:auth-runtime, npm run build and npm run test:e2e. Set CHROMIUM_PATH for a compatible local Chromium binary. Browser traces stay off to avoid capturing private tokens. Synthetic screenshots are produced in test-results/screens.
 
 * 33 unit tests including the actual PCM worklet at 16, 32, 44.1 and 48 kHz. A fake clock drove 60 minutes and six connection rotations with a stub connection. The SDK serialized a constrained v1beta token request against a mocked HTTP provider and stopped on the first HTTP 429. No real Google credential was used in this suite.
-* 10 Playwright cases on headless Linux Chromium 158.0.8127.0, desktop and Pixel 7 emulation. Local JD, story confirmation, practice, pause, refresh, report, rehearsal, locked mic and the SDK against a simulated WebSocket. Axe scans on six navigation pages are partial checks. These runs do not establish WCAG conformance, Safari support or device audio quality.
+* 12 Playwright cases on headless Linux Chromium 158.0.8127.0, desktop and Pixel 7 emulation. Local JD, story confirmation, practice, pause, refresh, report, rehearsal, locked mic and the SDK against a simulated WebSocket. A synthetic browser microphone drove real AudioWorklet capture at 640 bytes per packet, silent PCM playback, stop, mute, pause and transcript review. Axe scans on six navigation pages are partial checks. These runs do not establish WCAG conformance, Safari support or device audio quality.
 * Worker runtime check exercises OAuth redirect configuration in workerd. CI currently covers unit tests and build only.
 
 ## Private acceptance
@@ -17,3 +17,9 @@ The owner confirmed the same Google project has no linked billing account and sh
 ## Further validation
 
 Use BENCHMARK.md for acoustic latency, bidirectional turn-taking and hardware tests. Manual playback stop drops subsequent chunks until turn completion. Duplicate suppression only matches the previous final turn on resumption and can mistake an immediately repeated answer for a replay. Partial mid-turn audio can be lost on reload. Long sessions with unusually large transcripts may hit the 512,000-byte request ceiling. A browser crash can lose the newest few seconds. Generalization and BARS validity require human review. Offline questions remain deterministic. The interface is partially localized. Story links and CV remain local, so AI does not automatically personalize using those materials.
+
+## Deployment record
+
+Application commit 9c6e21fb77b29029ca0aaaf9535a660ec2a997d0 passed [GitHub verification](https://github.com/kobolibra/interview-studio/actions/runs/49002842806). Worker version 23722b24-d7ea-4170-a225-4c034147ca26 received 100% traffic. Owner approved production enablement with both flags true. Cloudflare confirmed four encrypted secrets, the two configured model IDs and disabled preview URLs. The production root returned 303, sign-in 200, and signed-out requests to the JavaScript entry, worklet, status, models, live-token and assess returned 401. This does not establish successful owner login or Gemini access.
+
+[Desktop synthetic voice](desktop-chrome-simulated-live.png) · [Mobile synthetic voice](mobile-chrome-simulated-live.png)
