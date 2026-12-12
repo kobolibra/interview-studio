@@ -25,7 +25,7 @@ The browser test configuration uses installed Google Chrome. It emulates a mobil
 - STAR(R) story provenance and confirmation, version numbers, immutable session snapshots.
 - IndexedDB persistence, validated transactional JSON import, export and deletion. No seed data masquerades as user history.
 - Offline text rehearsal, transcripts, pause/save/resume, review, reflections and re-practice. Offline prompts are deterministic, clearly labeled and do not claim AI intelligence.
-- Gemini Live SDK over native WebSocket: AudioWorklet 16 kHz PCM capture, 24 kHz WebAudio playback, echo cancellation request, clear playback on interruption, mute/pause, context compression, bounded reconnect and resumption handle storage.
+- Gemini Live SDK over native WebSocket: AudioWorklet 16 kHz PCM capture, 24 kHz WebAudio playback, echo cancellation request, clear playback on interruption, mute/pause, context compression, bounded reconnect with newly minted credentials and resumption handle storage.
 - Cloudflare Worker Access JWT verification; short-lived one-use model-constrained credentials; long-term key only in secrets.
 - Separate text assessment endpoint; schema and exact candidate-quote validation, no score when not assessed or evidence is insufficient. No hiring probability.
 
@@ -34,7 +34,7 @@ The browser test configuration uses installed Google Chrome. It emulates a mobil
 The repository may be public. The application must remain private. `workers_dev` is false by default. Do not bind to the existing Next Journey production hostname or Worker.
 
 1. Authenticate using `npx wrangler login` and verify using `npx wrangler whoami`.
-2. Select an independent hostname and configure a Cloudflare Access self-hosted application allowing only the owner's email. Record its audience and team domain.
+2. Complete [Zero Trust Free onboarding](https://developers.cloudflare.com/learning-paths/secure-internet-traffic/initial-setup/create-zero-trust-org/) if the account has no Access organization. Select an independent hostname and configure a Cloudflare Access self-hosted application allowing only the owner's email. Record its audience and team domain.
 3. Set `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `OWNER_EMAIL` and the dedicated account/route in `wrangler.jsonc`. Never commit user data or credentials. Prefer Worker secrets for owner email if desired.
 4. Inspect the Google project's actual billing state. Use a project with billing disabled and a verified free-tier Live model. Quota screenshots are insufficient. No billing activation is authorized.
 5. Configure `GEMINI_API_KEY` through Cloudflare's secret input or interactive `npx wrangler secret put GEMINI_API_KEY`. Do not paste it into chat, source, command arguments or logs. Configure the verified `LIVE_MODEL` and optional `TEXT_MODEL` separately.
