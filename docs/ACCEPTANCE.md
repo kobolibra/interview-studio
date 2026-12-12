@@ -39,3 +39,9 @@ A handle was issued. Reconnection remains untested on the real service. No live 
 ### Next device check
 
 Use a fictional Transaction Banking Manager role with the confirmed requirement “Lead cash management solutions for corporate clients.” Start a 15-minute English Full Simulation, Hiring Manager, Balanced, with Chinese feedback. Listen for an opening question. Answer with a reconciliation pilot, pause for three seconds, then clarify personal ownership. Test a short acknowledgment and an intentional interruption separately. Pause, resume, check continuity and duplicate captions, then end and review. Compare candidate quotes and confirmed JD links with the transcript. Record device, browser, audio route and network type without identifiers. Use BENCHMARK.md for measured acceptance.
+
+## Live closure follow-up
+
+The first user-reported live closure had no recorded code. The previous blanket access/quota warning cannot establish the cause. Keep microphone pre-roll off the wire until the first model audio on fresh connections. Permit explicit reconnection with the last six transcript turns when a saved handle fails. A long mute pauses at 90 seconds. Show close code, category, fresh/resumed path, stage, packet counts and elapsed seconds only. Do not copy raw close reasons or credentials.
+
+43 unit tests and 12 browser tests passed. A subsequent extension of both synthetic microphone cases injected 1011 after the text opener, verified zero early audio packets, checked redaction and confirmed prior transcript preservation. This simulated code is not the user's actual close code. A new real conversation is required for verification.

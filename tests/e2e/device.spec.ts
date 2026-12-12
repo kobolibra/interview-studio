@@ -28,31 +28,45 @@ test('synthetic microphone through actual WebAudio capture and playback', async 
       json: { token: 'auth_tokens/synthetic', model: 'gemini-4-live' },
     }),
   );
-  let packets = 0;
+  let packets = 0,
+    replied = false;
+  let attempts = 0;
   await page.routeWebSocket(/generativelanguage\.googleapis\.com/, (ws) => {
+    attempts++;
     ws.onMessage((value) => {
+      if (attempts === 2 && JSON.parse(String(value)).realtimeInput?.text) {
+        void ws.close({
+          code: 1011,
+          reason: 'Internal error with private-provider-data',
+        });
+        return;
+      }
       const msg = JSON.parse(String(value));
       if (msg.setup)
         ws.send(JSON.stringify({ setupComplete: { sessionId: 'synthetic' } }));
       if (msg.realtimeInput?.text)
-        ws.send(
-          JSON.stringify({
-            serverContent: {
-              modelTurn: {
-                parts: [
-                  {
-                    inlineData: {
-                      mimeType: 'audio/pcm;rate=24000',
-                      data: Buffer.alloc(48000).toString('base64'),
+        setTimeout(() => {
+          replied = true;
+          ws.send(
+            JSON.stringify({
+              serverContent: {
+                modelTurn: {
+                  parts: [
+                    {
+                      inlineData: {
+                        mimeType: 'audio/pcm;rate=24000',
+                        data: Buffer.alloc(48000).toString('base64'),
+                      },
                     },
-                  },
-                ],
+                  ],
+                },
+                outputTranscription: { text: 'Explain your role.' },
               },
-              outputTranscription: { text: 'Explain your role.' },
-            },
-          }),
-        );
+            }),
+          );
+        }, 350);
       if (msg.realtimeInput?.audio) {
+        expect(replied).toBe(true);
         expect(Buffer.from(msg.realtimeInput.audio.data, 'base64').length).toBe(
           640,
         );
@@ -88,6 +102,13 @@ test('synthetic microphone through actual WebAudio capture and playback', async 
   const paused = packets;
   await page.waitForTimeout(250);
   expect(packets).toBe(paused);
+  await page.getByText('Start live voice').click();
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText(
+    'WS 1011 · server · new · opening · out 0 · in 0',
+  );
+  await expect(alert).not.toContainText('private-provider-data');
+  await expect(page.getByText('Explain your role.')).toBeVisible();
   await page.getByText('End & review').click();
   await expect(page.getByText('Evidence timeline')).toBeVisible();
 });

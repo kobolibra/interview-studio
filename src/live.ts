@@ -1,3 +1,4 @@
+import { describeClose } from './live-close';
 import {
   GoogleGenAI,
   Modality,
@@ -10,6 +11,7 @@ import { providerInput } from './privacy';
 
 export type LiveState =
   | 'connecting'
+  | 'opening'
   | 'listening'
   | 'speaking'
   | 'paused'
@@ -26,6 +28,48 @@ export class LiveInterview {
   generation = 0;
   retries = 0;
   dropping = false;
+  sent = 0;
+  received = 0;
+  openedAt = 0;
+  openingTimer?: ReturnType<typeof setTimeout>;
+  muteTimer?: ReturnType<typeof setTimeout>;
+  socketErrorTimer?: ReturnType<typeof setTimeout>;
+  forgetHandle() {
+    sessionStorage.removeItem('resume:' + this.interview.id);
+    this.handle = undefined;
+  }
+  closed(code: number, reason: string, resuming: boolean) {
+    clearTimeout(this.socketErrorTimer);
+    this.socketErrorTimer = undefined;
+    const result = describeClose(code, reason, resuming);
+    const stage = !this.session
+      ? 'setup'
+      : this.received
+        ? 'conversation'
+        : this.sent
+          ? 'mic'
+          : 'opening';
+    const detail = [
+      'WS ' + code,
+      result.kind,
+      resuming ? 'resume' : 'new',
+      stage,
+      'out ' + this.sent,
+      'in ' + this.received,
+      Math.floor((performance.now() - this.openedAt) / 1000) + 's',
+    ].join(' · ');
+    if (result.kind === 'resume') this.forgetHandle();
+    if (
+      result.kind === 'transport' &&
+      this.session &&
+      this.handle &&
+      this.retries < 8
+    ) {
+      void this.reconnect();
+      return;
+    }
+    this.fail(result.message + ' [' + detail + ']');
+  }
   pending = { candidate: '', interviewer: '' };
   history: Turn[];
   replay?: Turn;
@@ -66,6 +110,7 @@ export class LiveInterview {
             this.session?.sendRealtimeInput({
               audio: { data, mimeType: 'audio/pcm;rate=16000' },
             });
+            this.sent++;
           } catch {
             this.fail('Audio connection lost. Resume when online.');
           }
@@ -86,6 +131,9 @@ export class LiveInterview {
   }
   async connect() {
     const generation = ++this.generation;
+    const resuming = !!this.handle;
+    this.sent = this.received = 0;
+    this.openedAt = performance.now();
     const response = await fetch('/api/live-token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -140,22 +188,18 @@ export class LiveInterview {
             if (generation === this.generation) this.message(m);
           },
           onerror: () => {
-            if (generation === this.generation)
-              this.fail('Voice connection error. Resume manually.');
+            if (generation !== this.generation) return;
+            // Browser error events omit the close code. Wait briefly for close.
+            clearTimeout(this.socketErrorTimer);
+            this.socketErrorTimer = undefined;
+            this.socketErrorTimer = setTimeout(() => {
+              if (generation === this.generation)
+                this.closed(1006, '', resuming);
+            }, 500);
           },
           onclose: (e) => {
             if (generation !== this.generation || this.stopped) return;
-            if (
-              ![1006, 1012, 1013].includes(e.code) ||
-              /quota|429|exhausted|limit/i.test(e.reason) ||
-              !this.session
-            ) {
-              this.fail(
-                'Service closed the session. Check access and quota before resuming.',
-              );
-              return;
-            }
-            void this.reconnect();
+            this.closed(e.code, e.reason || '', resuming);
           },
         },
       });
@@ -164,13 +208,32 @@ export class LiveInterview {
         return;
       }
       this.session = session;
-      this.setState('listening');
-      if (!this.handle)
+      if (resuming) {
+        this.setState('listening');
+      } else {
+        // Match the verified text opener. Drop pre-roll instead of uploading
+        // background audio over the opening instruction.
+        this.setState('opening');
+        this.openingTimer = setTimeout(() => {
+          if (generation === this.generation && this.state === 'opening')
+            this.fail(
+              'No opening audio received within 20 seconds. [opening · out 0 · in 0]',
+            );
+        }, 20000);
         session.sendRealtimeInput({
           text: this.history.length
             ? 'Continue from the recent conversation. Ask one new follow-up.'
             : 'Begin the practice interview. Ask the first question.',
         });
+      }
+    } catch (error) {
+      if (
+        generation !== this.generation ||
+        this.stopped ||
+        this.socketErrorTimer !== undefined
+      )
+        return;
+      throw error;
     } finally {
       clearTimeout(deadline);
     }
@@ -201,12 +264,25 @@ export class LiveInterview {
           part.inlineData?.data &&
           part.inlineData.mimeType?.startsWith('audio/pcm')
         ) {
-          this.audio.play(part.inlineData.data);
+          clearTimeout(this.openingTimer);
+          this.received++;
+          try {
+            this.audio.play(part.inlineData.data);
+          } catch {
+            this.fail(
+              'Cannot play the received audio. Check your output device.',
+            );
+            return;
+          }
           if (this.state !== 'speaking') this.setState('speaking');
         }
       }
     }
     if (c?.turnComplete) {
+      if (this.state === 'opening' && !this.received) {
+        this.fail('Opening turn ended without audio. [opening · out 0 · in 0]');
+        return;
+      }
       this.flush();
       this.dropping = false;
       this.setState('listening');
@@ -232,6 +308,9 @@ export class LiveInterview {
       this.fail('Recovery stopped. Resume manually.');
       return;
     }
+    clearTimeout(this.openingTimer);
+    clearTimeout(this.socketErrorTimer);
+    this.socketErrorTimer = undefined;
     this.setState('reconnecting');
     this.generation++;
     this.flush();
@@ -262,7 +341,25 @@ export class LiveInterview {
   }
   mute(value: boolean) {
     this.audio.muted = value;
-    if (value) this.session?.sendRealtimeInput({ audioStreamEnd: true });
+    clearTimeout(this.muteTimer);
+    if (value) {
+      try {
+        if (this.sent)
+          this.session?.sendRealtimeInput({ audioStreamEnd: true });
+      } catch {
+        this.fail('Connection lost while muting.');
+        return;
+      }
+      this.muteTimer = setTimeout(() => {
+        if (this.audio.muted && !this.stopped) {
+          this.pause();
+          this.onState(
+            'paused',
+            'Paused after 90 seconds on mute. Resume when ready.',
+          );
+        }
+      }, 90000);
+    }
   }
   pause() {
     if (this.stopped) return;
@@ -272,6 +369,10 @@ export class LiveInterview {
     this.audio.close();
     this.flush();
     clearTimeout(this.timer);
+    clearTimeout(this.muteTimer);
+    clearTimeout(this.openingTimer);
+    clearTimeout(this.socketErrorTimer);
+    this.socketErrorTimer = undefined;
     this.setState('paused');
   }
   stop() {

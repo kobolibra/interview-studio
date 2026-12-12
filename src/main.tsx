@@ -1527,7 +1527,7 @@ function SessionPanel({
   }, []);
   const add = (turn: Turn) =>
     persist({ ...cur.current, turns: appendTurn(cur.current.turns, turn) });
-  async function startVoice() {
+  async function startVoice(fresh = false) {
     if (
       !gateway?.enabled ||
       !confirm(
@@ -1540,6 +1540,7 @@ function SessionPanel({
     setVoice(true);
     setMessage('');
     live.current?.pause();
+    if (fresh) sessionStorage.removeItem('resume:' + cur.current.id);
     live.current = new LiveInterview(
       cur.current,
       (s, m) => {
@@ -1613,6 +1614,7 @@ function SessionPanel({
             {
               paused: 'Ready when you are.',
               connecting: 'Connecting securely…',
+              opening: 'Waiting for the first question…',
               listening: voice
                 ? 'Listening. Take your time.'
                 : 'Think it through. Make it yours.',
@@ -1645,11 +1647,23 @@ function SessionPanel({
               <button
                 className="primary"
                 disabled={!gateway?.enabled || elapsed >= current.minutes * 60}
-                onClick={startVoice}
+                onClick={() => startVoice()}
               >
                 <Mic size={17} />
-                Start live voice
+                {sessionStorage.getItem('resume:' + current.id)
+                  ? 'Resume live voice'
+                  : 'Start live voice'}
               </button>
+              {sessionStorage.getItem('resume:' + current.id) && (
+                <button
+                  disabled={
+                    !gateway?.enabled || elapsed >= current.minutes * 60
+                  }
+                  onClick={() => startVoice(true)}
+                >
+                  Reconnect from transcript
+                </button>
+              )}
               <button
                 className={!gateway?.enabled ? 'primary' : ''}
                 disabled={elapsed >= current.minutes * 60}
@@ -1663,7 +1677,9 @@ function SessionPanel({
               {voice && (
                 <button
                   disabled={
-                    liveState === 'connecting' || liveState === 'reconnecting'
+                    liveState === 'opening' ||
+                    liveState === 'connecting' ||
+                    liveState === 'reconnecting'
                   }
                   onClick={() => {
                     const value = !muted;

@@ -158,3 +158,48 @@ it('simulates 60 minutes with six rotations and timer cleanup', async () => {
   expect(live.connect).toHaveBeenCalledTimes(7);
   expect(live.audio.close).toHaveBeenCalledOnce();
 });
+it.each([
+  [1000, '', 'closed'],
+  [1008, 'policy violation', 'policy'],
+  [1008, 'client inactivity timeout', 'idle'],
+  [1008, 'request contains an invalid argument', 'input'],
+  [1011, 'internal error', 'server'],
+  [1013, 'RESOURCE_EXHAUSTED', 'quota'],
+  [1006, '', 'transport'],
+] as const)(
+  'reports WS %i as %s without leaking provider data',
+  (code, reason, kind) => {
+    const { live, state } = setup();
+    live.closed(code, reason + ' confidential-string', false);
+    const detail = state.mock.lastCall?.[1];
+    expect(detail).toContain('WS ' + code + ' · ' + kind + ' · new · setup');
+    expect(detail).not.toContain('confidential-string');
+    if (kind !== 'quota') expect(detail).not.toContain('quota');
+  },
+);
+it('explicit quota prevents recovery even on a transient close code', () => {
+  const { live } = setup();
+  live.handle = 'prior';
+  live.session = { close: vi.fn() } as any;
+  live.reconnect = vi.fn();
+  live.closed(1013, '429 rate limit exceeded', true);
+  expect(live.reconnect).not.toHaveBeenCalled();
+  expect(live.handle).toBe('prior');
+});
+it('discards an explicitly invalid resume handle, preserving transcript', () => {
+  const { live, turn } = setup();
+  live.handle = 'old';
+  live.pending.candidate = 'Saved response';
+  live.closed(1008, 'invalid session handle', true);
+  expect(live.handle).toBeUndefined();
+  expect(turn).toHaveBeenCalledOnce();
+});
+it('pauses on extended mute before inactivity expiry', async () => {
+  vi.useFakeTimers();
+  const { live } = setup();
+  live.state = 'listening';
+  live.mute(true);
+  await vi.advanceTimersByTimeAsync(90000);
+  expect(live.state).toBe('paused');
+  expect(live.audio.close).toHaveBeenCalledOnce();
+});
