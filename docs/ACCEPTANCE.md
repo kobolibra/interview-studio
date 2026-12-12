@@ -10,7 +10,7 @@ Node 24.24, npm ci from the lockfile, @google/genai 3.9.0. Run npm test, npm run
 
 ## Private acceptance
 
-Only the owner can use Settings. Check the model catalog, then Test Live PCM, then Test assessment. These are separate, explicit requests. Stop on quota errors. The first operation lists models, the second checks a constrained WebSocket setup and counts returned PCM from a synthetic text opener without playback, the third checks a fictional answer against the assessment schema. None measures acoustics. The SDK still emits a v1alpha warning, while Google's current [ephemeral credential documentation](https://aistudio.google.com/docs/live-api/ephemeral-tokens) and reference frontend use v1beta. Retain v1beta pending authenticated verification. [Pricing](https://aistudio.google.com/docs/pricing) lists gemini-4-live and gemini-3.5-flash-lite with free input and output. Catalog presence cannot prove project entitlements.
+Only the owner can use Settings. Check the model catalog, then Test Live PCM, then Test assessment. These are separate, explicit requests. Stop on quota errors. The first operation lists models, the second checks a constrained WebSocket setup and counts returned PCM from a synthetic text opener without playback, the third checks a fictional answer against the assessment schema. None measures acoustics. The SDK still emits a v1alpha warning, while Google's current [ephemeral credential documentation](https://aistudio.google.com/docs/live-api/ephemeral-tokens) and reference frontend use v1beta. The authenticated browser check below confirms v1beta worked for this run. [Pricing](https://aistudio.google.com/docs/pricing) lists gemini-4-live and gemini-3.5-flash-lite with free input and output. Catalog presence cannot prove project entitlements.
 
 The owner confirmed the same Google project has no linked billing account and shows Free. No independent Cloud Billing API access. Set AI_ENABLED and BILLING_VERIFIED_FREE only on the verified deployment. A clean Wrangler deployment deliberately resets both to false. Recheck before changing the key, model, billing association or project. Disable AI before linking any billing. No automatic paid fallback. Local assessment reuse avoids repeating completed assessments. No server-side daily budget ledger. Only the browser stores records. An exported file or shared browser profile can disclose them.
 
@@ -20,6 +20,22 @@ Use BENCHMARK.md for acoustic latency, bidirectional turn-taking and hardware te
 
 ## Deployment record
 
-Application commit 9c6e21fb77b29029ca0aaaf9535a660ec2a997d0 passed [GitHub verification](https://github.com/kobolibra/interview-studio/actions/runs/49002842806). Worker version 23722b24-d7ea-4170-a225-4c034147ca26 received 100% traffic. Owner approved production enablement with both flags true. Cloudflare confirmed four encrypted secrets, the two configured model IDs and disabled preview URLs. The production root returned 303, sign-in 200, and signed-out requests to the JavaScript entry, worklet, status, models, live-token and assess returned 401. This does not establish successful owner login or Gemini access.
+Application commit 9c6e21fb77b29029ca0aaaf9535a660ec2a997d0 passed [GitHub verification](https://github.com/kobolibra/interview-studio/actions/runs/49002842806). Worker version 23722b24-d7ea-4170-a225-4c034147ca26 received 100% traffic. Owner approved production enablement with both flags true. Cloudflare confirmed four encrypted secrets, the two configured model IDs and disabled preview URLs. The production root returned 303, sign-in 200, and signed-out requests to the JavaScript entry, worklet, status, models, live-token and assess returned 401. The signed-out checks cover access control only.
 
 [Desktop synthetic voice](desktop-chrome-simulated-live.png) · [Mobile synthetic voice](mobile-chrome-simulated-live.png)
+
+## Authenticated production checks · 13 December 2026
+
+Owner-reported Settings results on the deployed application. The provider was live and the scenario was synthetic. These checks required a valid signed-in session.
+
+| Check | Result | Scope |
+| --- | --- | --- |
+| Model catalog | Passed | Listed gemini-4-live for bidiGenerateContent and gemini-3.5-flash-lite for generateContent. Other catalog entries were not exercised. |
+| Live PCM | Passed | gemini-4-live returned 41 PCM chunks totaling 473,762 bytes from a text opener. Output transcription and a resumable handle were both observed. |
+| Assessment | Passed | One scored item matched the original synthetic candidate quote. The configured text target was gemini-3.5-flash-lite. The UI did not independently report the resolved model version. |
+
+A handle was issued. Reconnection remains untested on the real service. No live microphone, speaker, latency, billing or grading calibration conclusion follows from these results.
+
+### Next device check
+
+Use a fictional Transaction Banking Manager role with the confirmed requirement “Lead cash management solutions for corporate clients.” Start a 15-minute English Full Simulation, Hiring Manager, Balanced, with Chinese feedback. Listen for an opening question. Answer with a reconciliation pilot, pause for three seconds, then clarify personal ownership. Test a short acknowledgment and an intentional interruption separately. Pause, resume, check continuity and duplicate captions, then end and review. Compare candidate quotes and confirmed JD links with the transcript. Record device, browser, audio route and network type without identifiers. Use BENCHMARK.md for measured acceptance.
