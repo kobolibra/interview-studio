@@ -1,0 +1,70 @@
+import {afterEach, expect, it, vi} from 'vitest';
+import {exportJWK, generateKeyPair, SignJWT} from 'jose';
+import worker from '../worker/index';
+
+const origin = 'https://studio.example.com';
+const owner = 'owner@gmail.com';
+const env = {
+ APP_ORIGIN: origin, OWNER_EMAIL: owner, GOOGLE_CLIENT_ID: 'example.apps.googleusercontent.com',
+ GOOGLE_CLIENT_SECRET: 'test-value', SESSION_SIGNING_KEY: 'x'.repeat(48),
+ ASSETS: {fetch: async () => new Response('private content')},
+};
+const request = (path: string, init?: RequestInit) => worker.fetch(new Request(origin + path, init), env);
+const cookiePair = (response: Response, name: string) => response.headers.getSetCookie()
+ .find(value => value.startsWith(name + '='))!.split(';')[0];
+
+afterEach(() => vi.unstubAllGlobals());
+
+it('requires sign-in for the app and rejects unauthenticated assets and API requests', async () => {
+ expect((await request('/')).headers.get('Location')).toBe('/auth/sign-in');
+ expect((await request('/assets/studio.js')).status).toBe(401);
+ expect((await request('/api/live-token', {method: 'POST'})).status).toBe(401);
+});
+
+it('exchanges an OAuth code only with matching state and grants a session only to the verified owner', async () => {
+ const pair = await generateKeyPair('RS256');
+ const publicKey = await exportJWK(pair.publicKey);
+ const issuer = 'https://accounts.google.com';
+ let email = 'other@gmail.com', verified = true, nonce = '', audience = env.GOOGLE_CLIENT_ID;
+ let exchangeCount = 0;
+ vi.stubGlobal('fetch', async (url: string | URL, init?: RequestInit) => {
+  if (String(url).endsWith('/certs')) return Response.json({keys: [{...publicKey,kid:'test',alg:'RS256',use:'sig'}]});
+  expect(String(url)).toBe('https://oauth2.googleapis.com/token');
+  expect((init?.body as URLSearchParams).get('code_verifier')).toMatch(/^[\w-]{43}$/);
+  exchangeCount++;
+  const token = await new SignJWT({email,email_verified:verified,nonce}).setIssuer(issuer)
+   .setAudience(audience).setIssuedAt().setExpirationTime('5m').setSubject('example-google-sub')
+   .setProtectedHeader({alg:'RS256',kid:'test'}).sign(pair.privateKey);
+  return Response.json({id_token:token});
+ });
+ async function attempt(useInvalidState = false) {
+  const start = await request('/auth/google');
+  const redirect = new URL(start.headers.get('Location')!);
+  expect(redirect.searchParams.get('scope')).toBe('openid email');
+  expect(redirect.searchParams.get('code_challenge_method')).toBe('S256');
+  nonce = redirect.searchParams.get('nonce')!;
+  const state = useInvalidState ? 'invalid' : redirect.searchParams.get('state');
+  return request('/auth/google/callback?code=code&state=' + state,{
+   headers:{Cookie:cookiePair(start,'__Host-interview-google')},
+  });
+ }
+ expect((await attempt(true)).headers.get('Location')).toContain('failed');
+ expect(exchangeCount).toBe(0);
+ expect((await attempt()).headers.get('Location')).toContain('failed');
+ email = owner;
+ verified = false;
+ expect((await attempt()).headers.get('Location')).toContain('failed');
+ verified = true;
+ audience = 'another-client';
+ expect((await attempt()).headers.get('Location')).toContain('failed');
+ audience = env.GOOGLE_CLIENT_ID;
+ const callback = await attempt();
+ expect(callback.headers.get('Location')).toBe('/');
+ expect(callback.headers.getSetCookie().join()).toMatch(/Secure; HttpOnly; SameSite=Lax/);
+ const session = cookiePair(callback,'__Host-interview-session');
+ expect(await (await request('/',{headers:{Cookie:session}})).text()).toBe('private content');
+ expect((await request('/api/status',{headers:{Cookie:session+'tampered'}})).status).toBe(401);
+ expect((await request('/auth/logout',{method:'POST',headers:{Origin:'https://other.example.com'}})).status).toBe(403);
+ expect((await request('/auth/logout',{method:'POST',headers:{Origin:origin,Cookie:session}}))
+  .headers.getSetCookie().join()).toContain('Max-Age=0');
+});

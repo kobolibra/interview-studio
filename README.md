@@ -2,7 +2,7 @@
 
 An independent, local-first interview preparation workspace. Original React/TypeScript UI with source-backed opportunity files, confirmed STAR(R) stories, private Gemini Live gateway and evidence-validated review.
 
-**Status: engineering preview, not production acceptance.** Local workflows have automated browser coverage. Real Gemini access, free billing, acoustic latency, 60-minute sessions and physical Safari/Android/iPhone compatibility are not verified. The Worker refuses all requests until private identity is configured; AI is disabled by default. No production Next Journey resources were modified.
+**Status: engineering preview, not production acceptance.** Local workflows have automated browser coverage. Real Gemini access, free billing, acoustic latency, 60-minute sessions and physical Safari/Android/iPhone compatibility are not verified. The Worker refuses all requests until Google sign-in is configured; AI is disabled by default. No production Next Journey resources were modified.
 
 ## Run locally
 
@@ -26,22 +26,20 @@ The browser test configuration uses installed Google Chrome. It emulates a mobil
 - IndexedDB persistence, validated transactional JSON import, export and deletion. No seed data masquerades as user history.
 - Offline text rehearsal, transcripts, pause/save/resume, review, reflections and re-practice. Offline prompts are deterministic, clearly labeled and do not claim AI intelligence.
 - Gemini Live SDK over native WebSocket: AudioWorklet 16 kHz PCM capture, 24 kHz WebAudio playback, echo cancellation request, clear playback on interruption, mute/pause, context compression, bounded reconnect with newly minted credentials and resumption handle storage.
-- Cloudflare Worker Access JWT verification; short-lived one-use model-constrained credentials; long-term key only in secrets.
+- Google OAuth single-owner authentication at the Cloudflare Worker; short-lived one-use model-constrained credentials; long-term key only in secrets.
 - Separate text assessment endpoint; schema and exact candidate-quote validation, no score when not assessed or evidence is insufficient. No hiring probability.
 
 ## Independent deployment
 
-The repository may be public. The application must remain private. `workers_dev` is false by default. Do not bind to the existing Next Journey production hostname or Worker.
+The repository may be public. The Worker restricts app assets and APIs to a signed session for the one verified Google email configured in `OWNER_EMAIL`. The Google flow requests only `openid email`. No Cloudflare Zero Trust setup is required.
 
-1. Authenticate using `npx wrangler login` and verify using `npx wrangler whoami`.
-2. Complete [Zero Trust Free onboarding](https://developers.cloudflare.com/learning-paths/secure-internet-traffic/initial-setup/create-zero-trust-org/) if the account has no Access organization. Select an independent hostname and configure a Cloudflare Access self-hosted application allowing only the owner's email. Record its audience and team domain.
-3. Set `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `OWNER_EMAIL` and the dedicated account/route in `wrangler.jsonc`. Never commit user data or credentials. Prefer Worker secrets for owner email if desired.
-4. Inspect the Google project's actual billing state. Use a project with billing disabled and a verified free-tier Live model. Quota screenshots are insufficient. No billing activation is authorized.
-5. Configure `GEMINI_API_KEY` through Cloudflare's secret input or interactive `npx wrangler secret put GEMINI_API_KEY`. Do not paste it into chat, source, command arguments or logs. Configure the verified `LIVE_MODEL` and optional `TEXT_MODEL` separately.
-6. Only after the free-project and model checks set `BILLING_VERIFIED_FREE=true` and `AI_ENABLED=true`. This is an operator attestation, not automated billing proof.
-7. `npm run build` then `npx wrangler deploy`. Verify unauthorized requests return 401, authenticated assets load, and real voice works before declaring acceptance.
+1. Verify the account has a Workers Free plan before enabling the independent route. Use the existing free `workers.dev` subdomain under a new `interview-studio` Worker. Keep version preview URLs disabled.
+2. Create a Google Auth Platform Web application OAuth client. Register `https://interview-studio.claudecowork.workers.dev/auth/google/callback` as its exact redirect URI. If the consent screen is in Testing mode, add the intended owner as a test user.
+3. Set `APP_ORIGIN` to the Worker origin without a trailing slash and set `GOOGLE_CLIENT_ID`. Store `OWNER_EMAIL`, `GOOGLE_CLIENT_SECRET`, and `SESSION_SIGNING_KEY` as Worker secrets. Generate the signing key from at least 32 bytes of secure randomness. Never put secret values in the repository or a command argument.
+4. Deploy the independent Worker with AI disabled. Test signed-out navigation, asset and API authorization, the owner login, and logout. Then enable the production `workers.dev` URL with configured Google sign-in. Every served app asset must pass through the Worker.
+5. Confirm the separate Gemini API project has billing disabled and can use the intended free-tier models before storing `GEMINI_API_KEY` in Worker Secrets. Enable Gemini only after verification, using explicit `LIVE_MODEL` and `TEXT_MODEL` settings as applicable. No paid fallback is configured.
 
-No automatic deployment or paid fallback is configured. Never enable a paid plan to make a test pass. 429 stops the request; transcripts remain local.
+When the Worker lacks OAuth configuration it returns a setup page and does not serve the app's assets or APIs. Sign-in uses authorization code with PKCE, signed state and nonce, and an eight-hour host-only cookie. Logout clears the browser session. Rotating the signing key invalidates existing sessions.
 
 ## Privacy
 

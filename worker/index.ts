@@ -1,8 +1,9 @@
 import {GoogleGenAI,Modality} from '@google/genai';
-import {createRemoteJWKSet,jwtVerify} from 'jose';
+import {authorized,googleAuthRoute,type AuthEnv} from './auth';
+export {authorized} from './auth';
 import {assessmentPrompt,verifyAssessment} from '../src/assessment';
 import {sessionSchema,directorPrompt} from '../src/domain';
-interface Env {ASSETS:{fetch:(r:Request)=>Promise<Response>};GEMINI_API_KEY?:string;AI_ENABLED?:string;BILLING_VERIFIED_FREE?:string;LIVE_MODEL?:string;TEXT_MODEL?:string;ACCESS_TEAM_DOMAIN?:string;ACCESS_AUD?:string;OWNER_EMAIL?:string;}
+interface Env extends AuthEnv {ASSETS:{fetch:(r:Request)=>Promise<Response>};GEMINI_API_KEY?:string;AI_ENABLED?:string;BILLING_VERIFIED_FREE?:string;LIVE_MODEL?:string;TEXT_MODEL?:string;}
 const json=(v:unknown,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const maxRequestBytes = 150000;
 async function readBoundedJson(request: Request): Promise<unknown> {
@@ -24,8 +25,15 @@ async function readBoundedJson(request: Request): Promise<unknown> {
  } finally { reader.releaseLock(); }
 }
 export function freeGate(env:Env){return env.AI_ENABLED==='true'&&env.BILLING_VERIFIED_FREE==='true'&&!!env.GEMINI_API_KEY;}
-export async function authorized(req:Request,env:Env){if(!env.ACCESS_TEAM_DOMAIN||!env.ACCESS_AUD||!env.OWNER_EMAIL)return false;const token=req.headers.get('Cf-Access-Jwt-Assertion');if(!token)return false;try{const issuer=`https://${env.ACCESS_TEAM_DOMAIN}`;const {payload}=await jwtVerify(token,createRemoteJWKSet(new URL(`${issuer}/cdn-cgi/access/certs`)),{issuer,audience:env.ACCESS_AUD});return payload.email===env.OWNER_EMAIL;}catch{return false;}}
-export default {async fetch(req:Request,env:Env){const url=new URL(req.url);if(!await authorized(req,env))return json({error:'Private access is not configured or authorization failed.'},401);
+export default {async fetch(req:Request,env:Env){
+ const url=new URL(req.url);
+ const authResponse=await googleAuthRoute(req,env);
+ if(authResponse)return authResponse;
+ if(!await authorized(req,env)){
+  if((req.method==='GET'||req.method==='HEAD')&&(url.pathname==='/'||req.headers.get('Sec-Fetch-Mode')==='navigate')&&!url.pathname.startsWith('/api/'))
+   return new Response(null,{status:303,headers:{Location:'/auth/sign-in','Cache-Control':'no-store'}});
+  return json({error:'Google sign-in required.'},401);
+ }
  if(url.pathname==='/api/status')return json({enabled:freeGate(env),model:env.LIVE_MODEL||null,billing:env.BILLING_VERIFIED_FREE==='true'?'operator-verified-free':'unverified'});
  if(url.pathname==='/api/assess'){
   if(req.method!=='POST')return json({error:'Method not allowed'},405);
