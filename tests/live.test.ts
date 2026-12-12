@@ -1,0 +1,160 @@
+import { beforeEach, afterEach, it, vi, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import { fixture } from '../src/diagnostics';
+import { providerInput } from '../src/privacy';
+import { LiveInterview } from '../src/live';
+import { directorPrompt, domains, extractRequirements } from '../src/domain';
+import { verifyAssessment } from '../src/assessment';
+beforeEach(() =>
+  vi.stubGlobal('sessionStorage', {
+    getItem: vi.fn(),
+    setItem: vi.fn(),
+    removeItem: vi.fn(),
+  }),
+);
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+it.each([44100, 48000, 32000, 16000])(
+  'actual worklet frames exactly 50 packets per second at %i Hz',
+  (rate) => {
+    let Processor: any;
+    const frames: number[] = [];
+    runInNewContext(readFileSync('public/capture-worklet.js', 'utf8'), {
+      sampleRate: rate,
+      AudioWorkletProcessor: class {
+        port = { postMessage: (b: ArrayBuffer) => frames.push(b.byteLength) };
+      },
+      registerProcessor: (_: string, p: any) => (Processor = p),
+    });
+    const proc = new Processor();
+    for (let i = 0; i < rate; i += 128)
+      proc.process([[new Float32Array(Math.min(rate - i, 128)).fill(0.25)]]);
+    expect(frames).toEqual(Array(50).fill(640));
+  },
+);
+it('does not transmit private records or unconfirmed requirements', () => {
+  const i = fixture();
+  i.selfNotes = 'hidden';
+  i.snapshot.opportunity.resume = 'hidden';
+  i.snapshot.opportunity.company = 'hidden';
+  i.snapshot.opportunity.requirements.push(...extractRequirements('hidden'));
+  for (const mode of ['review', 'live'] as const)
+    expect(JSON.stringify(providerInput(i, mode))).not.toContain('hidden');
+});
+it('requires a confirmed requirement even if quote is valid', () => {
+  const i = fixture();
+  i.turns = [{ speaker: 'candidate', text: 'true', at: 1, id: 't' }];
+  expect(() =>
+    verifyAssessment(
+      {
+        version: i.rubricVersion,
+        summary: 'OK',
+        items: [
+          {
+            competency: 'x',
+            dimension: 'content',
+            status: 'assessed',
+            score: 3,
+            rationale: 'x',
+            evidence: [{ turnId: 't', quote: 'true' }],
+            requirementId: null,
+            nextPractice: 'x',
+          },
+        ],
+      },
+      i,
+    ),
+  ).toThrow('Missing job requirement');
+});
+it.each(Object.keys(domains))(
+  'binds the %s practice pack and keeps untrusted data separate',
+  (domain) => {
+    const i = fixture();
+    i.snapshot.opportunity.domain = domain;
+    const p = directorPrompt(i);
+    expect(p).toContain(domains[domain].competencies[0]);
+    expect(p).toContain('UNTRUSTED');
+    expect(p).toContain('do not reveal scores');
+  },
+);
+function setup() {
+  const state = vi.fn(),
+    turn = vi.fn(),
+    live = new LiveInterview(fixture(), state, turn);
+  live.audio.open = vi.fn();
+  live.audio.play = vi.fn();
+  live.audio.close = vi.fn();
+  return { live, state, turn };
+}
+it('stops on 429 and closes the microphone without retry', async () => {
+  const { live } = setup();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(null, { status: 429 })),
+  );
+  await live.start();
+  expect(live.state).toBe('error');
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(live.audio.close).toHaveBeenCalledOnce();
+});
+it('suppresses trailing playback after local stop, then accepts a new turn', () => {
+  const { live } = setup();
+  const chunk: any = {
+    serverContent: {
+      modelTurn: {
+        parts: [
+          { inlineData: { mimeType: 'audio/pcm;rate=24000', data: 'AAA=' } },
+        ],
+      },
+    },
+  };
+  live.message(chunk);
+  live.interrupt();
+  live.message(chunk);
+  expect(live.audio.play).toHaveBeenCalledOnce();
+  live.message({ serverContent: { turnComplete: true } } as any);
+  live.message(chunk);
+  expect(live.audio.play).toHaveBeenCalledTimes(2);
+  live.message({ serverContent: { interrupted: true } } as any);
+  expect(live.state).toBe('listening');
+});
+it('preserves partial text on device loss and ignores replay at a resume boundary', () => {
+  const { live, turn } = setup();
+  live.replay = { id: '1', speaker: 'candidate', text: 'prior', at: 1 };
+  live.message({
+    serverContent: {
+      inputTranscription: { text: 'prior' },
+      turnComplete: true,
+    },
+  } as any);
+  expect(turn).not.toHaveBeenCalled();
+  live.message({
+    serverContent: { inputTranscription: { text: 'prior' } },
+  } as any);
+  live.audio.onLost?.();
+  expect(turn).toHaveBeenCalledOnce();
+  expect(live.state).toBe('error');
+});
+it('simulates 60 minutes with six rotations and timer cleanup', async () => {
+  vi.useFakeTimers();
+  const { live } = setup();
+  live.interview.minutes = 60;
+  live.connect = vi.fn(async () => {
+    live.setState('listening');
+  });
+  await live.start();
+  live.handle = 'synthetic';
+  for (let n = 0; n < 6; n++) {
+    await vi.advanceTimersByTimeAsync(540000);
+    live.message({ goAway: {} } as any);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(live.state).toBe('listening');
+  }
+  await vi.advanceTimersByTimeAsync(336000);
+  expect(live.state).toBe('ended');
+  expect(live.connect).toHaveBeenCalledTimes(7);
+  expect(live.audio.close).toHaveBeenCalledOnce();
+});

@@ -1,4 +1,34 @@
+// Integrate over fractional input windows, retaining phase across render quanta.
+// 320 signed 16-bit samples per 20 ms frame, including 44.1 kHz input.
 class CaptureProcessor extends AudioWorkletProcessor {
- constructor(){super();this.buffer=[];this.position=0;}
- process(inputs){const input=inputs[0]?.[0];if(!input)return true;const ratio=sampleRate/16000;for(let i=0;i<input.length;i++){if(this.position<=0){this.buffer.push(Math.max(-32768,Math.min(32767,Math.round(input[i]*32767))));this.position+=ratio;}this.position--;if(this.buffer.length===320){const pcm=new Int16Array(this.buffer);this.port.postMessage(pcm.buffer,[pcm.buffer]);this.buffer=[];}}return true;}
-}registerProcessor('pcm-capture',CaptureProcessor);
+ constructor(){
+  super();
+  this.frame=new Int16Array(320);
+  this.offset=0;
+  this.ratio=sampleRate/16000;
+  this.left=this.ratio;
+  this.sum=0;
+ }
+ process(inputs){
+  const input=inputs[0]?.[0];
+  if(!input)return true;
+  for(const sample of input){
+   let remaining=1;
+   while(remaining>1e-9){
+    const weight=Math.min(remaining,this.left);
+    this.sum+=weight*sample;
+    this.left-=weight;remaining-=weight;
+    if(this.left<1e-9){
+     this.frame[this.offset++]=Math.max(-32768,Math.min(32767,Math.round(this.sum*32767/this.ratio)));
+     this.sum=0;this.left=this.ratio;
+     if(this.offset===320){
+      this.port.postMessage(this.frame.buffer,[this.frame.buffer]);
+      this.frame=new Int16Array(320);this.offset=0;
+     }
+    }
+   }
+  }
+  return true;
+ }
+}
+registerProcessor('pcm-capture',CaptureProcessor);

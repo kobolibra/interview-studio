@@ -14,6 +14,7 @@
     "AI_ENABLED": "false",
     "BILLING_VERIFIED_FREE": "false",
     "LIVE_MODEL": "gemini-4-live",
+    "TEXT_MODEL": "gemini-3.5-flash-lite",
     "APP_ORIGIN": "https://interview.claudecowork.workers.dev",
     "GOOGLE_CLIENT_ID": "519088489422-2jabjm275ntknk8vrhfbfigsd5htv6oo.apps.googleusercontent.com"
   }

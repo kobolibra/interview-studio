@@ -5,7 +5,10 @@
     "updated": "2026-11-16T21:07:04Z",
     "license": "Apache-2.0",
     "branch": "main",
-    "archived": false
+    "archived": false,
+    "path": "apps/agent/src/deepinterview_agent/live/coach_agent.py",
+    "sha": "bd6d136fffc509265bc2355e95101e0ad7f56eac",
+    "pushed": "2026-11-16T21:07:04Z"
   },
   {
     "repo": "euron-sde-team/euron-open-real-time-ai-conversation-system",
@@ -13,7 +16,10 @@
     "updated": "2026-10-28T08:09:07Z",
     "license": "MIT",
     "branch": "main",
-    "archived": false
+    "archived": false,
+    "path": "apps/api/src/integrations/realtime/gemini.ts",
+    "sha": "216a8fc52a055587f436f2446f1a80b6868bd14a",
+    "pushed": "2026-10-28T08:09:07Z"
   },
   {
     "repo": "mockmate-app/mockmate",
@@ -21,7 +27,10 @@
     "updated": "2026-03-16T21:00:25Z",
     "license": "MIT",
     "branch": "main",
-    "archived": false
+    "archived": false,
+    "path": "backend/agents/interview_engine.py",
+    "sha": "75563f12ec2137e71fa5ef4f2de734ef363d947a",
+    "pushed": "2026-03-16T21:00:25Z"
   },
   {
     "repo": "adrianhajdin/ai_mock_interviews",
@@ -29,7 +38,10 @@
     "updated": "2025-03-29T09:58:03Z",
     "license": null,
     "branch": "main",
-    "archived": false
+    "archived": false,
+    "path": "app/(root)/interview/[id]/feedback/page.tsx",
+    "sha": "96d01db148b0c80e44ffddf138ce5d04a8eb2455",
+    "pushed": "2025-03-29T09:58:03Z"
   },
   {
     "repo": "google-gemini/live-api-web-console",
@@ -37,7 +49,10 @@
     "updated": "2026-06-21T04:26:51Z",
     "license": "Apache-2.0",
     "branch": "main",
-    "archived": false
+    "archived": false,
+    "path": "src/lib/audio-recorder.ts",
+    "sha": "0a4542fe0e39d07956ea7af5de45d7c81fde8960",
+    "pushed": "2026-06-21T04:26:51Z"
   },
   {
     "repo": "google-gemini/gemini-live-api-examples",
@@ -45,7 +60,10 @@
     "updated": "2026-12-02T17:37:26Z",
     "license": null,
     "branch": "main",
-    "archived": false
+    "archived": false,
+    "path": "gemini-live-ephemeral-tokens-websocket/frontend/geminilive.js",
+    "sha": "349692ed3f3902b0626f610ad9b9f80db74fabf5",
+    "pushed": "2026-12-02T17:37:26Z"
   },
   {
     "repo": "GoogleCloudPlatform/generative-ai",
@@ -53,7 +71,10 @@
     "updated": "2026-12-12T08:43:22Z",
     "license": "Apache-2.0",
     "branch": "main",
-    "archived": false
+    "archived": false,
+    "path": "gemini/multimodal-live-api/gemini-live-studio/frontend/src/live-session.ts",
+    "sha": "0784fcd146cd5a0c97877190d84f18b3a31681c2",
+    "pushed": "2026-12-12T08:43:22Z"
   },
   {
     "repo": "pipecat-ai/pipecat",
@@ -61,7 +82,10 @@
     "updated": "2026-12-12T05:59:16Z",
     "license": "BSD-2-Clause",
     "branch": "main",
-    "archived": false
+    "archived": false,
+    "path": "src/pipecat/audio/turn/smart_turn/base_smart_turn.py",
+    "sha": "b3f419d443f3901e2f51b63426bdf268676046c3",
+    "pushed": "2026-12-12T13:33:12Z"
   },
   {
     "repo": "livekit/agents",
@@ -69,7 +93,10 @@
     "updated": "2026-12-12T07:52:02Z",
     "license": "Apache-2.0",
     "branch": "main",
-    "archived": false
+    "archived": false,
+    "path": "livekit-agents/livekit/agents/voice/agent_session.py",
+    "sha": "f709a41d4d56cf4a06b81812240b046dad7403a9",
+    "pushed": "2026-12-12T07:52:02Z"
   },
   {
     "repo": "NVIDIA/personaplex",
@@ -77,6 +104,9 @@
     "updated": "2026-11-30T02:03:01Z",
     "license": "MIT",
     "branch": "main",
-    "archived": false
+    "archived": false,
+    "path": "client/src/audio-processor.ts",
+    "sha": "5eaf65760b25b076478166b62a7b84c44bb81124",
+    "pushed": "2026-11-30T02:03:01Z"
   }
 ]

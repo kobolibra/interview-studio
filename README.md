@@ -47,9 +47,11 @@ Audio is not recorded by the application. Live audio, selected source material a
 
 ## Evidence and outstanding acceptance
 
+See [current acceptance and limitations](docs/ACCEPTANCE.md) for test scope, private diagnostics and deployment defaults.
+
 - `docs/RESEARCH.md`: audited sources, implementation decisions and limitations.
 - `docs/open-source-audit.json`: repository metadata, timestamps and licenses.
 - `docs/BENCHMARK.md`: reproducible real-device/acoustic acceptance protocol.
 - `docs/*-chrome-*.png`: screenshots from synthetic automated tests, not personal data.
 
-Not yet accepted: true live voice, proactive turn-taking calibration, semantic duplicate-transcript recovery, 60-minute soak, model evaluation calibration, complete Chinese translation, accessibility conformance, comparable longitudinal trends, full domain/role generalization, and private production deployment. These are not represented as passed tests.
+Not yet accepted: true live voice, proactive turn-taking calibration, semantic duplicate-transcript recovery, 60-minute soak, model evaluation calibration, complete Chinese translation, accessibility conformance, comparable longitudinal trends, full domain/role generalization, and authenticated production voice acceptance. These are not represented as passed tests.

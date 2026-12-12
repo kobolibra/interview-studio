@@ -1,0 +1,19 @@
+# Interview acceptance · 13 December 2026
+
+## Reproducible evidence
+
+Node 24.24, npm ci from the lockfile, @google/genai 3.9.0. Run npm test, npm run test:auth-runtime, npm run build and npm run test:e2e. Set CHROMIUM_PATH for a compatible local Chromium binary. Browser traces stay off to avoid capturing private tokens. Synthetic screenshots are produced in test-results/screens.
+
+* 33 unit tests including the actual PCM worklet at 16, 32, 44.1 and 48 kHz. A fake clock drove 60 minutes and six connection rotations with a stub connection. The SDK serialized a constrained v1beta token request against a mocked HTTP provider and stopped on the first HTTP 429. No real Google credential was used in this suite.
+* 10 Playwright cases on headless Linux Chromium 158.0.8127.0, desktop and Pixel 7 emulation. Local JD, story confirmation, practice, pause, refresh, report, rehearsal, locked mic and the SDK against a simulated WebSocket. Axe scans on six navigation pages are partial checks. These runs do not establish WCAG conformance, Safari support or device audio quality.
+* Worker runtime check exercises OAuth redirect configuration in workerd. CI currently covers unit tests and build only.
+
+## Private acceptance
+
+Only the owner can use Settings. Check the model catalog, then Test Live PCM, then Test assessment. These are separate, explicit requests. Stop on quota errors. The first operation lists models, the second checks a constrained WebSocket setup and counts returned PCM from a synthetic text opener without playback, the third checks a fictional answer against the assessment schema. None measures acoustics. The SDK still emits a v1alpha warning, while Google's current [ephemeral credential documentation](https://aistudio.google.com/docs/live-api/ephemeral-tokens) and reference frontend use v1beta. Retain v1beta pending authenticated verification. [Pricing](https://aistudio.google.com/docs/pricing) lists gemini-4-live and gemini-3.5-flash-lite with free input and output. Catalog presence cannot prove project entitlements.
+
+The owner confirmed the same Google project has no linked billing account and shows Free. No independent Cloud Billing API access. Set AI_ENABLED and BILLING_VERIFIED_FREE only on the verified deployment. A clean Wrangler deployment deliberately resets both to false. Recheck before changing the key, model, billing association or project. Disable AI before linking any billing. No automatic paid fallback. Local assessment reuse avoids repeating completed assessments. No server-side daily budget ledger. Only the browser stores records. An exported file or shared browser profile can disclose them.
+
+## Further validation
+
+Use BENCHMARK.md for acoustic latency, bidirectional turn-taking and hardware tests. Manual playback stop drops subsequent chunks until turn completion. Duplicate suppression only matches the previous final turn on resumption and can mistake an immediately repeated answer for a replay. Partial mid-turn audio can be lost on reload. Long sessions with unusually large transcripts may hit the 512,000-byte request ceiling. A browser crash can lose the newest few seconds. Generalization and BARS validity require human review. Offline questions remain deterministic. The interface is partially localized. Story links and CV remain local, so AI does not automatically personalize using those materials.

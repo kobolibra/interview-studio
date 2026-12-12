@@ -26,3 +26,22 @@ The Worker validates Google OpenID Connect signatures, issuer, client audience, 
 
 ## Interview methodology
 Reference pages checked: [OPM structured interviews](https://www.opm.gov/policy-data-oversight/assessment-and-selection/structured-interviews/), [McKinsey interviewing](https://www.mckinsey.com/careers/interviewing), [O*NET content model](https://www.onetcenter.org/content.html). The implementation's bars-1.0 anchors are original practice heuristics. They are not an OPM-certified scale, validated selection instrument or employer-specific rubric. Professional calibration remains an acceptance task.
+
+## Follow-up source inspection · 13 December 2026
+
+The audit JSON records GitHub push times, branch commit IDs, SPDX metadata and one inspected path per project. No upstream code imported. The original route-disabled note above is historical. The interview route is live behind owner OAuth.
+
+| Source | Observation and decision |
+| --- | --- |
+| DeepInterview | The voice coach delegates heavy planning to offline code. Keep review outside the live turn. |
+| euron | Model-bound ephemeral credentials. Its v1alpha setting differs from current Google examples. |
+| Mockmate | Interview engine uses Firestore and bounds resume history. Use a small local recovery context. |
+| adrianhajdin | Feedback page reads by interview ID. Keep a session snapshot and link individual quotes. |
+| Google Live console | AudioContext capture at 16 kHz. Resample in a worklet when browser rates differ. |
+| Google Live examples | Constrained v1beta socket, realtime text opener. Avoid logging credential-bearing URLs. |
+| Google Cloud Live Studio | Playback initialized by sample rate, flush on interruption. Test queue clearing separately from acoustic stop. |
+| Pipecat | Smart turn combines silence tracking with further analysis. Plain silence cannot confirm user intent. |
+| LiveKit | Separate false-interruption controls. Do not promise reliable backchannel detection from prompting. |
+| PersonaPlex | Sample-buffer and stream-delay accounting. Distinguish local scheduling from audible output. Code license does not imply model-weight rights. |
+
+Missing GitHub license metadata remains unresolved for two repositories. No upstream product or model was run.
