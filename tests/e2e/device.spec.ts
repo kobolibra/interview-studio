@@ -34,7 +34,7 @@ test('synthetic microphone through actual WebAudio capture and playback', async 
   await page.routeWebSocket(/generativelanguage\.googleapis\.com/, (ws) => {
     attempts++;
     ws.onMessage((value) => {
-      if (attempts === 2 && JSON.parse(String(value)).realtimeInput?.text) {
+      if (attempts === 2 && JSON.parse(String(value)).realtimeInput?.audio) {
         void ws.close({
           code: 1011,
           reason: 'Internal error with private-provider-data',
@@ -102,13 +102,146 @@ test('synthetic microphone through actual WebAudio capture and playback', async 
   const paused = packets;
   await page.waitForTimeout(250);
   expect(packets).toBe(paused);
-  await page.getByText('Start live voice').click();
+  await page.getByText('Continue from last question').click();
   const alert = page.getByRole('alert');
-  await expect(alert).toContainText(
-    'WS 1011 · server · new · opening · out 0 · in 0',
-  );
+  await expect(alert).toContainText('WS 1011 · server · new · mic · out');
   await expect(alert).not.toContainText('private-provider-data');
   await expect(page.getByText('Explain your role.')).toBeVisible();
   await page.getByText('End & review').click();
   await expect(page.getByText('Evidence timeline')).toBeVisible();
 });
+
+for (const trigger of ['transport', 'planned'] as const) {
+  test(
+    'first question then automatic ' + trigger + ' reconnect',
+    async ({ page }) => {
+      await page.route('**/api/status', (r) =>
+        r.fulfill({ json: { enabled: true, model: 'gemini-4-live' } }),
+      );
+      const requests: any[] = [];
+      await page.route('**/api/live-token', (r) => {
+        requests.push(r.request().postDataJSON());
+        return r.fulfill({
+          json: { token: 'auth_tokens/synthetic', model: 'gemini-4-live' },
+        });
+      });
+      let sockets = 0,
+        openers = 0,
+        continued = false,
+        firstPackets = 0;
+      await page.routeWebSocket(/generativelanguage\.googleapis\.com/, (ws) => {
+        const n = ++sockets;
+        ws.onMessage((raw) => {
+          const msg = JSON.parse(String(raw));
+          if (msg.setup) {
+            if (trigger === 'planned' && n === 2) {
+              expect(msg.setup.sessionResumption.handle).toBe('temporary');
+              void ws.close({
+                code: 1008,
+                reason: 'policy violation private-data',
+              });
+              return;
+            }
+            expect(msg.setup.sessionResumption.handle).toBeUndefined();
+            ws.send(
+              JSON.stringify({ setupComplete: { sessionId: 'fixture' } }),
+            );
+          }
+          if (msg.realtimeInput?.text) {
+            openers++;
+            ws.send(
+              JSON.stringify({
+                sessionResumptionUpdate: {
+                  resumable: true,
+                  newHandle: 'temporary',
+                },
+              }),
+            );
+            ws.send(
+              JSON.stringify({
+                serverContent: {
+                  modelTurn: {
+                    parts: [
+                      {
+                        inlineData: {
+                          mimeType: 'audio/pcm;rate=24000',
+                          data: 'AAA=',
+                        },
+                      },
+                    ],
+                  },
+                  outputTranscription: { text: 'What was your role?' },
+                  turnComplete: true,
+                },
+              }),
+            );
+          }
+          if (msg.realtimeInput?.audio) {
+            if (n === 1) {
+              if (++firstPackets === 3) {
+                if (trigger === 'transport')
+                  void ws.close({ code: 1012, reason: 'server restart' });
+                else ws.send(JSON.stringify({ goAway: { timeLeft: '4s' } }));
+              }
+            } else if (!continued) {
+              continued = true;
+              ws.send(
+                JSON.stringify({
+                  serverContent: {
+                    inputTranscription: { text: 'I checked settlement.' },
+                    outputTranscription: { text: 'How did you validate it?' },
+                    turnComplete: true,
+                  },
+                }),
+              );
+            }
+          }
+        });
+      });
+      page.on('dialog', (d) => d.accept());
+      await page.goto('/');
+      await page
+        .getByRole('button', { name: 'Add opportunity', exact: true })
+        .click();
+      await page.getByLabel('Company / 公司').fill('Test Bank');
+      await page.getByLabel('Role / 岗位').fill('Manager');
+      await page
+        .getByLabel('Original job description / JD 原文')
+        .fill('Manage risk');
+      await page
+        .getByRole('button', { name: 'Create preparation file' })
+        .click();
+      await page.getByRole('button', { name: 'Practice', exact: true }).click();
+      await page.getByRole('button', { name: 'Enter session' }).click();
+      await page.getByText('Start live voice').click();
+      if (trigger === 'planned') {
+        const alert = page.getByRole('alert');
+        await expect(alert).toContainText(
+          'WS 1008 · policy · resume · setup · out 0 · in 0',
+          { timeout: 10000 },
+        );
+        await expect(alert).toContainText('prior GoAway 4s');
+        await expect(alert).not.toContainText('private-data');
+        expect(requests.length).toBe(2);
+        await page.getByText('Continue from last question').click();
+      }
+      await expect(page.locator('.transcript')).toContainText(
+        'How did you validate it?',
+        { timeout: 10000 },
+      );
+      expect(openers).toBe(1);
+      expect(sockets).toBe(trigger === 'planned' ? 3 : 2);
+      expect(requests.at(-1).resumeHandle).toBeUndefined();
+      expect(requests.at(-1).interview.turns[0].text).toBe(
+        'What was your role?',
+      );
+      await page.getByText('End & review').click();
+      await expect(
+        page.getByText('What was your role?', { exact: true }),
+      ).toHaveCount(1);
+      await expect(
+        page.getByText('I checked settlement.', { exact: true }),
+      ).toBeVisible();
+    },
+  );
+}

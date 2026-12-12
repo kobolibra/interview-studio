@@ -1540,7 +1540,7 @@ function SessionPanel({
     setVoice(true);
     setMessage('');
     live.current?.pause();
-    if (fresh) sessionStorage.removeItem('resume:' + cur.current.id);
+    if (fresh) sessionStorage.removeItem('resume-v2:' + cur.current.id);
     live.current = new LiveInterview(
       cur.current,
       (s, m) => {
@@ -1555,7 +1555,7 @@ function SessionPanel({
   function offline() {
     setMessage('');
     setVoice(false);
-    sessionStorage.removeItem('resume:' + cur.current.id);
+    sessionStorage.removeItem('resume-v2:' + cur.current.id);
     live.current?.pause();
     if (!cur.current.turns.length)
       add({
@@ -1569,7 +1569,7 @@ function SessionPanel({
   async function finish() {
     stateRef.current = 'ended';
     live.current?.stop();
-    sessionStorage.removeItem('resume:' + cur.current.id);
+    sessionStorage.removeItem('resume-v2:' + cur.current.id);
     const ended = {
       ...cur.current,
       elapsedSeconds: elapsedRef.current,
@@ -1627,7 +1627,11 @@ function SessionPanel({
         </h2>
         <p>
           {voice
-            ? 'Audio streams directly to Gemini. No recording is stored.'
+            ? captions &&
+              liveState === 'listening' &&
+              current.turns.at(-1)?.speaker === 'interviewer'
+              ? current.turns.at(-1)?.text
+              : 'Audio streams directly to Gemini. No recording is stored.'
             : liveState === 'paused'
               ? gateway?.enabled
                 ? 'Choose voice or local rehearsal.'
@@ -1650,11 +1654,13 @@ function SessionPanel({
                 onClick={() => startVoice()}
               >
                 <Mic size={17} />
-                {sessionStorage.getItem('resume:' + current.id)
+                {sessionStorage.getItem('resume-v2:' + current.id)
                   ? 'Resume live voice'
-                  : 'Start live voice'}
+                  : current.turns.at(-1)?.speaker === 'interviewer'
+                    ? 'Continue from last question'
+                    : 'Start live voice'}
               </button>
-              {sessionStorage.getItem('resume:' + current.id) && (
+              {sessionStorage.getItem('resume-v2:' + current.id) && (
                 <button
                   disabled={
                     !gateway?.enabled || elapsed >= current.minutes * 60

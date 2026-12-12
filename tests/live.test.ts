@@ -203,3 +203,50 @@ it('pauses on extended mute before inactivity expiry', async () => {
   expect(live.state).toBe('paused');
   expect(live.audio.close).toHaveBeenCalledOnce();
 });
+
+it('defers GoAway until near deadline, cancelling on pause', async () => {
+  vi.useFakeTimers();
+  const { live } = setup();
+  live.reconnect = vi.fn();
+  live.handle = 'h';
+  live.message({ goAway: { timeLeft: '30s' } } as any);
+  await vi.advanceTimersByTimeAsync(26000);
+  expect(live.reconnect).not.toHaveBeenCalled();
+  live.message({ goAway: { timeLeft: '20s' } } as any);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(live.reconnect).toHaveBeenCalledOnce();
+  live.message({ goAway: { timeLeft: '30s' } } as any);
+  live.pause();
+  await vi.advanceTimersByTimeAsync(30000);
+  expect(live.reconnect).toHaveBeenCalledOnce();
+});
+it('does not abandon a working socket if no handle is ready', () => {
+  const { live } = setup();
+  live.state = 'listening';
+  live.message({ goAway: { timeLeft: '1s' } } as any);
+  expect(live.state).toBe('listening');
+});
+it('rejects a generic 1008 during setup without looping, and keeps initial trigger', () => {
+  const { live, state } = setup();
+  live.handle = 'sensitive';
+  live.firstDisconnect = 'GoAway 4s';
+  live.reconnect = vi.fn();
+  live.closed(1008, 'unrecognized detail', true);
+  expect(live.handle).toBeUndefined();
+  expect(live.reconnect).not.toHaveBeenCalled();
+  expect(state.mock.lastCall?.[1]).toContain(
+    'WS 1008 · policy · resume · setup · out 0 · in 0',
+  );
+  expect(state.mock.lastCall?.[1]).toContain('prior GoAway 4s');
+  expect(state.mock.lastCall?.[1]).not.toContain('sensitive');
+});
+it('never restarts on a policy close after the opening question', () => {
+  const { live } = setup();
+  live.session = { close: vi.fn() } as any;
+  live.pending.interviewer = 'First question';
+  live.handle = 'h';
+  live.reconnect = vi.fn();
+  live.closed(1008, '', false);
+  expect(live.reconnect).not.toHaveBeenCalled();
+  expect(live.state).toBe('error');
+});

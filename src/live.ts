@@ -34,8 +34,46 @@ export class LiveInterview {
   openingTimer?: ReturnType<typeof setTimeout>;
   muteTimer?: ReturnType<typeof setTimeout>;
   socketErrorTimer?: ReturnType<typeof setTimeout>;
+  rotationTimer?: ReturnType<typeof setTimeout>;
+  rotationDue = 0;
+  firstDisconnect = '';
+  earlyBridgeUsed = false;
+  answeredTurns = 0;
+  cancelRotation() {
+    clearTimeout(this.rotationTimer);
+    this.rotationTimer = undefined;
+    this.rotationDue = 0;
+  }
+  scheduleRotation(timeLeft?: string) {
+    const match = /^(\d+(?:\.\d+)?)s$/.exec(timeLeft || '');
+    const delay = match ? Math.max(0, Number(match[1]) * 1000 - 3000) : 0;
+    const due = performance.now() + delay;
+    if (this.rotationTimer !== undefined && this.rotationDue <= due) return;
+    this.cancelRotation();
+    const generation = this.generation;
+    const rotate = () => {
+      if (this.stopped || this.generation !== generation) return;
+      this.rotationTimer = undefined;
+      // An advisory alone is not enough to abandon a working connection.
+      if (!this.handle) return;
+      this.firstDisconnect =
+        'GoAway ' +
+        (match ? Number(match[1]) + 's' : 'unspecified') +
+        ' · out ' +
+        this.sent +
+        ' · in ' +
+        this.received;
+      void this.reconnect();
+    };
+    if (delay === 0) {
+      rotate();
+      return;
+    }
+    this.rotationDue = due;
+    this.rotationTimer = setTimeout(rotate, delay);
+  }
   forgetHandle() {
-    sessionStorage.removeItem('resume:' + this.interview.id);
+    sessionStorage.removeItem('resume-v2:' + this.interview.id);
     this.handle = undefined;
   }
   closed(code: number, reason: string, resuming: boolean) {
@@ -58,17 +96,43 @@ export class LiveInterview {
       'in ' + this.received,
       Math.floor((performance.now() - this.openedAt) / 1000) + 's',
     ].join(' · ');
-    if (result.kind === 'resume') this.forgetHandle();
-    if (
-      result.kind === 'transport' &&
-      this.session &&
-      this.handle &&
-      this.retries < 8
-    ) {
-      void this.reconnect();
-      return;
+    const rejectedSetup =
+      resuming &&
+      stage === 'setup' &&
+      code === 1008 &&
+      result.kind === 'policy';
+    if (result.kind === 'resume' || rejectedSetup) this.forgetHandle();
+    const first = this.firstDisconnect
+      ? ' · prior ' + this.firstDisconnect
+      : '';
+    if (result.kind === 'transport' && this.session && this.retries < 8) {
+      this.firstDisconnect = detail;
+      // A single early transport loss after the opening question can continue
+      // from text. Never automatically start over after policy or quota errors.
+      const question =
+        this.pending.interviewer.trim() ||
+        this.history.at(-1)?.speaker === 'interviewer';
+      if (
+        code !== 1013 &&
+        !this.earlyBridgeUsed &&
+        !this.answeredTurns &&
+        question &&
+        !this.pending.candidate.trim() &&
+        performance.now() - this.openedAt < 60000
+      ) {
+        this.earlyBridgeUsed = true;
+        void this.reconnect(true);
+        return;
+      }
+      if (this.handle) {
+        void this.reconnect();
+        return;
+      }
     }
-    this.fail(result.message + ' [' + detail + ']');
+    const message = rejectedSetup
+      ? 'Resume handshake rejected. Saved transcript retained. Start a fresh connection when ready.'
+      : result.message;
+    this.fail(message + ' [' + detail + first + ']');
   }
   pending = { candidate: '', interviewer: '' };
   history: Turn[];
@@ -81,7 +145,11 @@ export class LiveInterview {
     public onTurn: (t: Turn) => void,
   ) {
     this.history = interview.turns.slice(-6);
-    this.handle = sessionStorage.getItem('resume:' + interview.id) || undefined;
+    // The previous release could retain a rejected handle indefinitely.
+    sessionStorage.removeItem('resume:' + interview.id);
+    this.handle =
+      sessionStorage.getItem('resume-v2:' + interview.id) || undefined;
+    if (this.handle) this.firstDisconnect = 'manual resume';
     this.audio.onLost = () =>
       this.fail('Microphone disconnected. Check your device before resuming.');
   }
@@ -208,7 +276,9 @@ export class LiveInterview {
         return;
       }
       this.session = session;
-      if (resuming) {
+      if (resuming || this.history.at(-1)?.speaker === 'interviewer') {
+        // The last question is still outstanding. Don't ask a second question.
+        // Recent conversation is already included in the constrained prompt.
         this.setState('listening');
       } else {
         // Match the verified text opener. Drop pre-roll instead of uploading
@@ -242,7 +312,7 @@ export class LiveInterview {
     const update = m.sessionResumptionUpdate;
     if (update?.resumable && update.newHandle) {
       this.handle = update.newHandle;
-      sessionStorage.setItem('resume:' + this.interview.id, this.handle);
+      sessionStorage.setItem('resume-v2:' + this.interview.id, this.handle);
     }
     const c = m.serverContent;
     if (c?.interrupted) {
@@ -287,7 +357,7 @@ export class LiveInterview {
       this.dropping = false;
       this.setState('listening');
     }
-    if (m.goAway) void this.reconnect();
+    if (m.goAway) this.scheduleRotation(m.goAway.timeLeft);
   }
   flush() {
     for (const speaker of ['candidate', 'interviewer'] as const) {
@@ -297,26 +367,29 @@ export class LiveInterview {
       const replay = this.replay;
       this.replay = undefined;
       if (replay?.speaker === speaker && text === replay.text) continue;
+      if (speaker === 'candidate') this.answeredTurns++;
       const turn = { id: uid(), speaker, text, at: Date.now() };
       this.history = [...this.history.slice(-5), turn];
       this.onTurn(turn);
     }
   }
-  async reconnect() {
+  async reconnect(fromTranscript = false) {
     if (this.stopped || this.state === 'reconnecting') return;
-    if (!this.handle || this.retries++ >= 8) {
+    if ((!fromTranscript && !this.handle) || this.retries++ >= 8) {
       this.fail('Recovery stopped. Resume manually.');
       return;
     }
     clearTimeout(this.openingTimer);
     clearTimeout(this.socketErrorTimer);
     this.socketErrorTimer = undefined;
+    this.cancelRotation();
     this.setState('reconnecting');
     this.generation++;
     this.flush();
+    if (fromTranscript) this.forgetHandle();
     this.session?.close();
     this.session = undefined;
-    this.audio.interrupt();
+    if (!fromTranscript) this.audio.interrupt();
     await new Promise((r) =>
       setTimeout(r, Math.min(500 * 2 ** this.retries, 4000)),
     );
@@ -363,6 +436,7 @@ export class LiveInterview {
   }
   pause() {
     if (this.stopped) return;
+    this.cancelRotation();
     this.stopped = true;
     this.generation++;
     this.session?.close();
@@ -377,7 +451,7 @@ export class LiveInterview {
   }
   stop() {
     this.pause();
-    sessionStorage.removeItem('resume:' + this.interview.id);
+    sessionStorage.removeItem('resume-v2:' + this.interview.id);
     this.handle = undefined;
     this.setState('ended');
   }

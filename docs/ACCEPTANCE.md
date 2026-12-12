@@ -45,3 +45,11 @@ Use a fictional Transaction Banking Manager role with the confirmed requirement 
 The first user-reported live closure had no recorded code. The previous blanket access/quota warning cannot establish the cause. Keep microphone pre-roll off the wire until the first model audio on fresh connections. Permit explicit reconnection with the last six transcript turns when a saved handle fails. A long mute pauses at 90 seconds. Show close code, category, fresh/resumed path, stage, packet counts and elapsed seconds only. Do not copy raw close reasons or credentials.
 
 43 unit tests and 12 browser tests passed. A subsequent extension of both synthetic microphone cases injected 1011 after the text opener, verified zero early audio packets, checked redaction and confirmed prior transcript preservation. This simulated code is not the user's actual close code. A new real conversation is required for verification.
+
+## First-question recovery regression
+
+The owner heard the initial question and reported an automatic resume rejected at WS 1008 during setup, with no packets on the second connection. The previous client lost the original trigger. The first socket's close code and the provider's exact reason are unknown.
+
+The client now records the prior trigger in the next failure, schedules planned rotation using GoAway timeLeft and retires legacy and policy-rejected setup handles. If an early 1006 or 1012 transport loss leaves a question awaiting an answer, one new connection can use the consented recent transcript. No opening text is sent when an interviewer question is outstanding. A policy rejection stops automation. Continue from last question is an explicit new connection. Quota errors stop without a retry. No raw reasons or tokens are included in the UI.
+
+47 unit tests and 16 Chromium tests passed. Desktop and mobile emulation covered an injected 1012 after the question and a GoAway followed by a 1008 on resume. In the latter scenario the test explicitly continued from the saved question. Both reached a second question with one opener and one copy of the original question. These simulations do not confirm the real first-socket trigger or real recovery. Speech during a connection gap is not recorded or replayed.
