@@ -1,1 +1,1 @@
-{"name":"interview-studio","main":"worker/index.ts","compatibility_date":"2026-12-01","assets":{"directory":"./dist","binding":"ASSETS","run_worker_first":true},"workers_dev":false,"preview_urls":false,"vars":{"AI_ENABLED":"false","BILLING_VERIFIED_FREE":"false","LIVE_MODEL":"gemini-4-live"}}
+{"name":"interview","main":"worker/index.ts","compatibility_date":"2026-12-01","assets":{"directory":"./dist","binding":"ASSETS","run_worker_first":true},"workers_dev":false,"preview_urls":false,"vars":{"AI_ENABLED":"false","BILLING_VERIFIED_FREE":"false","LIVE_MODEL":"gemini-4-live"}}

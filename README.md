@@ -1,4 +1,4 @@
-# Next Journey — Interview Studio
+# Next Journey — Interview
 
 An independent, local-first interview preparation workspace. Original React/TypeScript UI with source-backed opportunity files, confirmed STAR(R) stories, private Gemini Live gateway and evidence-validated review.
 
@@ -33,8 +33,8 @@ The browser test configuration uses installed Google Chrome. It emulates a mobil
 
 The repository may be public. The Worker restricts app assets and APIs to a signed session for the one verified Google email configured in `OWNER_EMAIL`. The Google flow requests only `openid email`. No Cloudflare Zero Trust setup is required.
 
-1. Verify the account has a Workers Free plan before enabling the independent route. Use the existing free `workers.dev` subdomain under a new `interview-studio` Worker. Keep version preview URLs disabled.
-2. Create a Google Auth Platform Web application OAuth client. Register `https://interview-studio.claudecowork.workers.dev/auth/google/callback` as its exact redirect URI. If the consent screen is in Testing mode, add the intended owner as a test user.
+1. Verify the account has a Workers Free plan before enabling the independent route. Use the existing free `workers.dev` subdomain under a new `interview` Worker. Keep version preview URLs disabled.
+2. Create a Google Auth Platform Web application OAuth client. Register `https://interview.claudecowork.workers.dev/auth/google/callback` as its exact redirect URI. If the consent screen is in Testing mode, add the intended owner as a test user.
 3. Set `APP_ORIGIN` to the Worker origin without a trailing slash and set `GOOGLE_CLIENT_ID`. Store `OWNER_EMAIL`, `GOOGLE_CLIENT_SECRET`, and `SESSION_SIGNING_KEY` as Worker secrets. Generate the signing key from at least 32 bytes of secure randomness. Never put secret values in the repository or a command argument.
 4. Deploy the independent Worker with AI disabled. Test signed-out navigation, asset and API authorization, the owner login, and logout. Then enable the production `workers.dev` URL with configured Google sign-in. Every served app asset must pass through the Worker.
 5. Confirm the separate Gemini API project has billing disabled and can use the intended free-tier models before storing `GEMINI_API_KEY` in Worker Secrets. Enable Gemini only after verification, using explicit `LIVE_MODEL` and `TEXT_MODEL` settings as applicable. No paid fallback is configured.
