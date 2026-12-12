@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "npm run build && wrangler deploy",
+    "test:auth-runtime": "node scripts/check-auth-runtime.mjs"
   },
   "dependencies": {
     "@google/genai": "3.9.0",

@@ -68,3 +68,25 @@ it('exchanges an OAuth code only with matching state and grants a session only t
  expect((await request('/auth/logout',{method:'POST',headers:{Origin:origin,Cookie:session}}))
   .headers.getSetCookie().join()).toContain('Max-Age=0');
 });
+
+it('distinguishes credential rejection, expired codes, and network errors without exposing provider details', async () => {
+ for (const [providerError, expected] of [['invalid_client','client_rejected'], ['invalid_grant','code_rejected'], ['server_error','google_unavailable']]) {
+  vi.stubGlobal('fetch', async () => Response.json({error:providerError,error_description:'sensitive-provider-detail'}, {status:400}));
+  const start = await request('/auth/google');
+  const state = new URL(start.headers.get('Location')!).searchParams.get('state');
+  const result = await request('/auth/google/callback?code=fake&state='+state, {headers:{Cookie:cookiePair(start,'__Host-interview-google')}});
+  expect(result.headers.get('Location')).toBe('/auth/sign-in?failed='+expected);
+  expect(result.headers.getSetCookie().join()).not.toContain('__Host-interview-session=');
+  const page = await (await request(result.headers.get('Location')!)).text();
+  expect(page).toContain('Error: '+expected);
+  expect(page).not.toContain('sensitive-provider-detail');
+ }
+});
+
+it('explains missing cookies and cancellations, and never reflects untrusted error text', async () => {
+ expect((await request('/auth/google/callback?code=fake')).headers.get('Location')).toBe('/auth/sign-in?failed=flow_missing');
+ expect((await request('/auth/google/callback?error=access_denied')).headers.get('Location')).toBe('/auth/sign-in?failed=cancelled');
+ const page = await (await request('/auth/sign-in?failed=%3Cscript%3E')).text();
+ expect(page).toContain('Error: unknown');
+ expect(page).not.toContain('<script>');
+});
