@@ -1,1 +1,19 @@
-{"name":"interview","main":"worker/index.ts","compatibility_date":"2026-12-01","assets":{"directory":"./dist","binding":"ASSETS","run_worker_first":true},"workers_dev":false,"preview_urls":false,"vars":{"AI_ENABLED":"false","BILLING_VERIFIED_FREE":"false","LIVE_MODEL":"gemini-4-live"}}
+{
+  "name": "interview",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "AI_ENABLED": "false",
+    "BILLING_VERIFIED_FREE": "false",
+    "LIVE_MODEL": "gemini-4-live",
+    "APP_ORIGIN": "https://interview.claudecowork.workers.dev",
+    "GOOGLE_CLIENT_ID": "519088489422-2jabjm275ntknk8vrhfbfigsd5htv6oo.apps.googleusercontent.com"
+  }
+}
