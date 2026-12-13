@@ -82,7 +82,7 @@ export default {
         return json({ error: 'Method not allowed' }, 405);
       if (req.headers.get('Origin') !== url.origin)
         return json({ error: 'Origin rejected' }, 403);
-      if (!env.GEMINI_API_KEY || env.BILLING_VERIFIED_FREE !== 'true')
+      if (!freeGate(env) || !env.GEMINI_API_KEY)
         return json({ error: 'Verify free project and secret first.' }, 503);
       try {
         const r = await fetch(

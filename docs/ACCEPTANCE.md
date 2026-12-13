@@ -1,3 +1,9 @@
+# Backup integrity and gateway audit · 13 December 2026
+
+70 unit tests, 22 Chromium tests across desktop and Pixel 7 emulation, production build and workerd redirect check passed. The browser backup test uses only synthetic data and an isolated browser profile.
+
+Backup export reads all three tables under a single transaction. Restore adds new records, skips identical records and rolls back the full transaction for conflicting or duplicate IDs. The file import limit remains 10 MB. Clearing data affects the current workspace. Only the owner workspace clears its matching stored session handles. The global AI switch now covers model discovery as well as Live and assessment. This switch does not query Google billing.
+
 # Studio recovery and diagnostics · 13 December 2026
 
 Local typed drafts are stored separately from turns after a 250 ms debounce and during pause. Closing abruptly can lose the newest edits. Full browser backups include these drafts. AI payloads, single-session JSON exports and repeat sessions exclude them. Never enter unredacted customer information.

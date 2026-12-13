@@ -30,7 +30,14 @@ import {
   BookOpen,
   Search,
 } from 'lucide-react';
-import { guest, db, exportData, importData, deleteData } from './db';
+import {
+  BackupConflict,
+  guest,
+  db,
+  exportData,
+  importData,
+  deleteData,
+} from './db';
 import {
   uid,
   domains,
@@ -954,8 +961,8 @@ function App() {
                 <h2>{t('Your data', '你的数据')}</h2>
                 <p>
                   {t(
-                    'Stored in this browser’s IndexedDB. Export a backup before clearing browser data. Exports contain personal information and are not encrypted.',
-                    '资料保存在当前浏览器 IndexedDB。清除浏览器资料前请导出备份。备份包含个人资料，未加密。',
+                    'Stored in this browser’s IndexedDB. Export a backup before clearing browser data. Full backups include unsent drafts and sensitive data. They are unencrypted. Imports cannot overwrite changed records.',
+                    '资料保存在当前浏览器 IndexedDB。清除浏览器资料前请导出备份。完整备份含未发送的草稿和个人资料，未加密。导入不会覆盖已更改的记录。',
                   )}
                 </p>
                 <div className="actions">
@@ -978,12 +985,31 @@ function App() {
                           if (!f) return;
                           if (f.size > 10000000)
                             throw Error('Backup exceeds 10 MB.');
-                          await importData(JSON.parse(await f.text()));
+                          const { added, unchanged } = await importData(
+                            JSON.parse(await f.text()),
+                          );
                           await refresh();
-                          setNotice('Backup imported.');
-                        } catch {
+                          setNotice(
+                            t(
+                              'Imported ' + added + ' · unchanged ' + unchanged,
+                              '新增 ' +
+                                added +
+                                ' 条 · 已有 ' +
+                                unchanged +
+                                ' 条',
+                            ),
+                          );
+                        } catch (err) {
                           setError(
-                            'Import rejected: invalid backup or file too large. No data changed.',
+                            err instanceof BackupConflict
+                              ? t(
+                                  'Conflicting or duplicate records. Nothing was imported. Your current records are intact.',
+                                  '存在冲突或重复记录，未导入任何内容，现有资料已保留。',
+                                )
+                              : t(
+                                  'Invalid backup or storage unavailable. No changes made.',
+                                  '备份无效或存储不可用，未改动现有资料。',
+                                ),
                           );
                         }
                         e.target.value = '';
@@ -1623,7 +1649,8 @@ function SessionPanel({
     setVoice(true);
     setMessage('');
     live.current?.pause();
-    if (fresh) sessionStorage.removeItem('resume-v2:' + cur.current.id);
+    if (!guest && fresh)
+      sessionStorage.removeItem('resume-v2:' + cur.current.id);
     live.current = new LiveInterview(
       cur.current,
       (s, m) => {
@@ -1645,7 +1672,7 @@ function SessionPanel({
   function offline() {
     setMessage('');
     setVoice(false);
-    sessionStorage.removeItem('resume-v2:' + cur.current.id);
+    if (!guest) sessionStorage.removeItem('resume-v2:' + cur.current.id);
     live.current?.pause();
     if (!cur.current.turns.length)
       add({
@@ -1659,7 +1686,7 @@ function SessionPanel({
   async function finish() {
     stateRef.current = 'ended';
     live.current?.stop();
-    sessionStorage.removeItem('resume-v2:' + cur.current.id);
+    if (!guest) sessionStorage.removeItem('resume-v2:' + cur.current.id);
     clearTimeout(draftTimer.current);
     const ended = {
       ...cur.current,
@@ -1750,13 +1777,13 @@ function SessionPanel({
                 onClick={() => startVoice()}
               >
                 <Mic size={17} />
-                {sessionStorage.getItem('resume-v2:' + current.id)
+                {!guest && sessionStorage.getItem('resume-v2:' + current.id)
                   ? 'Resume live voice'
                   : current.turns.at(-1)?.speaker === 'interviewer'
                     ? 'Continue from last question'
                     : 'Start live voice'}
               </button>
-              {sessionStorage.getItem('resume-v2:' + current.id) && (
+              {!guest && sessionStorage.getItem('resume-v2:' + current.id) && (
                 <button
                   disabled={
                     !gateway?.enabled || elapsed >= current.minutes * 60

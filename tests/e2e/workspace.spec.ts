@@ -145,3 +145,71 @@ test('locked mic, paused session reload and individual question replay', async (
   ).toBeVisible();
   await expect(page.getByText('Saved session')).toHaveCount(0);
 });
+test('backup conflicts roll back earlier writes and deletion respects unrelated storage', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const upload = page.locator('input[type=file]').last();
+  const story = {
+    id: 's',
+    title: 'Current',
+    situation: '',
+    task: '',
+    action: 'Reviewed a pilot',
+    result: '',
+    reflection: '',
+    source: 'fixture',
+    confirmed: true,
+    version: 1,
+    updated: 1,
+  };
+  const payload = {
+    version: 1,
+    stories: [story],
+    sessions: [],
+    opportunities: [],
+  };
+  const load = (data: unknown) =>
+    upload.setInputFiles({
+      name: 'test.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(data)),
+    });
+  await load(payload);
+  await expect(page.getByText('Imported 1 · unchanged 0')).toBeVisible();
+  await load(payload);
+  await expect(page.getByText('Imported 0 · unchanged 1')).toBeVisible();
+  await load({
+    ...payload,
+    opportunities: [
+      {
+        id: 'op',
+        role: 'Risk',
+        company: 'Rollback Bank',
+        jd: '',
+        resume: '',
+        domain: 'General professional',
+        level: 'Manager',
+        created: 1,
+        requirements: [],
+      },
+    ],
+    stories: [{ ...story, title: 'Older' }],
+  });
+  await expect(page.getByText(/Conflicting or duplicate/)).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Opportunities', exact: true })
+    .click();
+  await expect(page.getByText('Rollback Bank')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Knowledge', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Current' })).toBeVisible();
+  await page.evaluate(() => sessionStorage.setItem('unrelated', 'keep'));
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Delete all data' }).click();
+  await expect(page.getByText('Local data deleted.')).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('unrelated'))).toBe(
+    'keep',
+  );
+});

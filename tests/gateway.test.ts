@@ -84,3 +84,16 @@ it('rejects foreign origins on every metered or key-backed operation', async () 
     expect((await request(path, 'https://other.invalid')).status).toBe(403);
   expect(fetch).not.toHaveBeenCalled();
 });
+it('disables all key-backed operations including catalog when the operator switch is off', async () => {
+  const spy = vi.fn();
+  vi.stubGlobal('fetch', spy);
+  const original = env.AI_ENABLED;
+  try {
+    env.AI_ENABLED = 'false';
+    for (const endpoint of ['models', 'live-token', 'assess'])
+      expect((await request('/api/' + endpoint)).status).toBe(503);
+    expect(spy).not.toHaveBeenCalled();
+  } finally {
+    env.AI_ENABLED = original;
+  }
+});
