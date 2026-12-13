@@ -96,6 +96,14 @@ export const sessionSchema = z.object({
   }),
   rubricVersion: z.literal('bars-1.0'),
   elapsedSeconds: z.number().nonnegative().default(0),
+  offlineDraft: z.string().max(15000).optional(),
+  voiceDraft: z.string().max(2000).optional(),
+  timings: z
+    .array(
+      z.object({ event: z.string().max(60), ms: z.number().nonnegative() }),
+    )
+    .max(2000)
+    .optional(),
   selfNotes: z.string().default(''),
   assessment: z.unknown().optional(),
 });

@@ -350,3 +350,38 @@ it('requires mute to send a typed answer and stores it once without resending on
   expect(turn).toHaveBeenCalledTimes(1);
   expect(live.state).toBe('error');
 });
+
+import { distribution } from '../src/VoiceReport';
+it('uses nearest rank and withholds sparse tail estimates', () => {
+  expect(distribution([])).toBeUndefined();
+  expect(distribution([50, 10, 20])).toEqual({
+    n: 3,
+    median: 20,
+    p95: undefined,
+  });
+  expect(distribution(Array.from({ length: 20 }, (_, n) => 20 - n))?.p95).toBe(
+    19,
+  );
+});
+it('excludes drafts and browser metrics from both provider paths', () => {
+  const i = fixture();
+  i.voiceDraft = 'secret';
+  i.offlineDraft = 'private';
+  i.timings = [{ event: 'internal', ms: 12 }];
+  for (const mode of ['live', 'review'] as const)
+    expect(JSON.stringify(providerInput(i, mode))).not.toMatch(
+      /secret|private"|internal|Draft|timings/i,
+    );
+});
+it('measures first scheduled chunk once per candidate caption', () => {
+  const { live } = setup();
+  live.state = 'listening';
+  live.audio.play = vi.fn(() => 0.02);
+  live.message({
+    serverContent: { inputTranscription: { text: 'test' } },
+  } as any);
+  const pcm = { inlineData: { data: 'AAA=', mimeType: 'audio/pcm' } };
+  live.message({ serverContent: { modelTurn: { parts: [pcm, pcm] } } } as any);
+  expect(live.metrics).toHaveLength(1);
+  expect(live.metrics[0].ms).toBeGreaterThanOrEqual(20);
+});

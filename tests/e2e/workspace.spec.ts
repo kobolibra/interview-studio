@@ -121,12 +121,21 @@ test('locked mic, paused session reload and individual question replay', async (
     page.getByRole('button', { name: 'Start live voice' }),
   ).toBeDisabled();
   await page.getByRole('button', { name: 'Use offline text' }).click();
+  await page.getByLabel('Your response').fill('Unsent draft saved locally');
   await page.getByRole('button', { name: 'Pause' }).click();
   await page.getByText('Save & leave').click();
   await page.reload();
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
+  await page.getByRole('button', { name: 'Use offline text' }).click();
+  await expect(page.getByLabel('Your response')).toHaveValue(
+    'Unsent draft saved locally',
+  );
   await page.getByText('End & review').click();
+  await page.getByText('Unsent drafts · excluded from assessment').click();
+  await expect(page.locator('.turn')).not.toContainText([
+    'Unsent draft saved locally',
+  ]);
   await page.getByText('Rehearse this question').click();
   await expect(page.getByText(/Tell me about an experience/)).toBeVisible();
   await page.getByText('End & review').click();

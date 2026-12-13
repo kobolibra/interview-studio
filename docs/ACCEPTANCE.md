@@ -1,3 +1,11 @@
+# Studio recovery and diagnostics · 13 December 2026
+
+Local typed drafts are stored separately from turns after a 250 ms debounce and during pause. Closing abruptly can lose the newest edits. Full browser backups include these drafts. AI payloads, single-session JSON exports and repeat sessions exclude them. Never enter unredacted customer information.
+
+Voice reports separate typed input from last input transcript receipt. Both end at the estimated scheduled start of the first PCM chunk in Web Audio. Interruptions measure synchronous playback queue clearing after the button or provider event. These are browser observations, not end-of-speech, audible silence or device latency. Nearest-rank P95 is hidden under 20 samples per category. No remote telemetry.
+
+69 unit cases and 20 desktop and mobile-emulated Chromium cases passed on the final build source. The browser tests use synthetic media and simulated provider traffic.
+
 ## Current release evidence · 13 December 2026
 
 The signed-out site offers local practice using a separate guest database. The original owner database is selected only by the signed-in document. Anyone controlling a browser profile may access its local storage. The owner session remains mandatory for status, models, live credentials and assessment. Settings is public for local configuration.

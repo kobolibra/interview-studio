@@ -167,12 +167,14 @@ export class LiveInterview {
   history: Turn[];
   replay?: Turn;
   timer?: ReturnType<typeof setTimeout>;
+  responseStart?: { at: number; event: string };
   metrics: { event: string; ms: number }[] = [];
   constructor(
     public interview: Interview,
     public onState: (s: LiveState, message?: string) => void,
     public onTurn: (t: Turn) => void,
   ) {
+    this.metrics = [...(interview.timings ?? [])];
     this.history = interview.turns.slice(-6);
     // The previous release could retain a rejected handle indefinitely.
     sessionStorage.removeItem('resume:' + interview.id);
@@ -378,6 +380,11 @@ export class LiveInterview {
     }
     if (c?.inputTranscription?.text) {
       this.inputFragments++;
+      if (this.state !== 'speaking')
+        this.responseStart = {
+          at: performance.now(),
+          event: 'input-caption-to-queue',
+        };
       this.stamp.candidate ??= Date.now();
       this.pending.candidate += c.inputTranscription.text;
       this.onCaption?.('candidate', this.pending.candidate);
@@ -397,7 +404,21 @@ export class LiveInterview {
           this.draining = false;
           this.received++;
           try {
-            this.audio.play(part.inlineData.data);
+            const delay = this.audio.play(part.inlineData.data);
+            if (
+              this.responseStart &&
+              typeof delay === 'number' &&
+              Number.isFinite(delay)
+            ) {
+              this.metrics.push({
+                event: this.responseStart.event,
+                ms: Math.max(
+                  0,
+                  performance.now() - this.responseStart.at + delay * 1000,
+                ),
+              });
+              this.responseStart = undefined;
+            }
           } catch {
             this.fail(
               'Cannot play the received audio. Check your output device.',
@@ -409,6 +430,7 @@ export class LiveInterview {
       }
     }
     if (c?.turnComplete) {
+      this.responseStart = undefined;
       if (this.state === 'opening' && !this.received) {
         this.fail('Opening turn ended without audio. [opening · out 0 · in 0]');
         return;
@@ -450,6 +472,7 @@ export class LiveInterview {
     clearTimeout(this.socketErrorTimer);
     this.socketErrorTimer = undefined;
     this.cancelRotation();
+    this.responseStart = undefined;
     this.setState('reconnecting');
     this.generation++;
     this.continuingAnswer =
@@ -513,6 +536,7 @@ export class LiveInterview {
       return false;
     try {
       this.session.sendRealtimeInput({ text });
+      this.responseStart = { at: performance.now(), event: 'typed-to-queue' };
     } catch {
       this.fail('Could not send. Your draft is retained.');
       return false;

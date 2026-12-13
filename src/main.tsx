@@ -1,3 +1,4 @@
+import { VoiceReport } from './VoiceReport';
 import { ReviewGuide, Preparation } from './ReviewGuide';
 import { adaptiveTarget, nextQuestion, reviewSignals } from './director';
 import { EvidenceLink, Comparisons } from './evidence';
@@ -709,6 +710,9 @@ function App() {
                   rehearse={async (q) => {
                     const retry: Interview = {
                       ...report,
+                      offlineDraft: undefined,
+                      voiceDraft: undefined,
+                      timings: undefined,
                       id: uid(),
                       created: Date.now(),
                       ended: undefined,
@@ -1514,16 +1518,33 @@ function SessionPanel({
     [muted, setMuted] = useState(false),
     [partial, setPartial] = useState(''),
     [captions, setCaptions] = useState(true),
-    [answer, setAnswer] = useState(''),
-    [typed, setTyped] = useState(''),
+    [answer, setAnswer] = useState(interview.offlineDraft ?? ''),
+    [typed, setTyped] = useState(interview.voiceDraft ?? ''),
     [elapsed, setElapsed] = useState(interview.elapsedSeconds || 0);
   const elapsedRef = useRef(interview.elapsedSeconds || 0),
     stateRef = useRef<LiveState>('paused');
   stateRef.current = liveState;
   const live = useRef<LiveInterview | null>(null),
     cur = useRef(interview);
+  const draftTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  function draft(field: 'offlineDraft' | 'voiceDraft', value: string) {
+    cur.current = { ...cur.current, [field]: value || undefined };
+    clearTimeout(draftTimer.current);
+    draftTimer.current = setTimeout(() => {
+      const { offlineDraft, voiceDraft, id } = cur.current;
+      void db.sessions
+        .update(id, { offlineDraft, voiceDraft })
+        .catch(() => setMessage('Draft not saved. Keep this window open.'));
+    }, 250);
+  }
   const persist = (i: Interview) => {
-    const next = { ...i, elapsedSeconds: elapsedRef.current };
+    const next = {
+      ...i,
+      elapsedSeconds: elapsedRef.current,
+      timings: live.current?.metrics.slice(-2000) ?? i.timings,
+    };
     cur.current = next;
     setCurrent(next);
     void update(next).catch(() => {
@@ -1580,6 +1601,7 @@ function SessionPanel({
       }
     }, 1000);
     return () => {
+      clearTimeout(draftTimer.current);
       window.removeEventListener('pagehide', suspend);
       window.removeEventListener('offline', networkLost);
       clearInterval(timer);
@@ -1638,8 +1660,10 @@ function SessionPanel({
     stateRef.current = 'ended';
     live.current?.stop();
     sessionStorage.removeItem('resume-v2:' + cur.current.id);
+    clearTimeout(draftTimer.current);
     const ended = {
       ...cur.current,
+      timings: live.current?.metrics.slice(-2000) ?? cur.current.timings,
       elapsedSeconds: elapsedRef.current,
       status: 'ended' as const,
       ended: Date.now(),
@@ -1807,12 +1831,23 @@ function SessionPanel({
           )}
         </div>
       </div>
+      {(liveState === 'paused' || liveState === 'error') &&
+        (typed || answer) && (
+          <p className="coachHint" role="status">
+            Unsent draft retained locally.{' '}
+            {answer
+              ? 'Choose offline text to continue.'
+              : 'Mute after reconnecting to edit it.'}
+          </p>
+        )}
       {voice && muted && liveState === 'listening' && (
         <form
           className="answerbox"
           onSubmit={(e) => {
             e.preventDefault();
             if (live.current?.sendTyped(typed)) {
+              draft('voiceDraft', '');
+              persist(cur.current);
               setTyped('');
               setMessage('');
             } else
@@ -1825,7 +1860,10 @@ function SessionPanel({
             Type a redacted answer · sent to Gemini
             <textarea
               value={typed}
-              onChange={(e) => setTyped(e.target.value)}
+              onChange={(e) => {
+                setTyped(e.target.value);
+                draft('voiceDraft', e.target.value);
+              }}
               maxLength={2000}
               rows={3}
               required
@@ -1868,6 +1906,7 @@ function SessionPanel({
             e.preventDefault();
             if (!answer.trim()) return;
             const at = Date.now();
+            draft('offlineDraft', '');
             const question = nextQuestion(cur.current, answer);
             const turns: Turn[] = [
               ...cur.current.turns,
@@ -1891,7 +1930,10 @@ function SessionPanel({
             Your response
             <textarea
               value={answer}
-              onChange={(e) => setAnswer(e.target.value)}
+              onChange={(e) => {
+                setAnswer(e.target.value);
+                draft('offlineDraft', e.target.value);
+              }}
               rows={3}
               maxLength={15000}
               required
@@ -1963,7 +2005,15 @@ function Report({
       <div className="sectionhead">
         <button onClick={back}>All sessions</button>
         <div className="actions">
-          <button onClick={() => download('session-report.json', i)}>
+          <button
+            onClick={() =>
+              download('session-report.json', {
+                ...i,
+                offlineDraft: undefined,
+                voiceDraft: undefined,
+              })
+            }
+          >
             <Download size={16} />
             Export session
           </button>
@@ -2055,6 +2105,15 @@ function Report({
       <div className="detailgrid">
         <section>
           {i.status === 'ended' && <ReviewGuide i={i} />}
+          <VoiceReport session={i} />
+          {(i.voiceDraft || i.offlineDraft) && (
+            <details className="reviewGuide">
+              <summary>Unsent drafts · excluded from assessment</summary>
+              {[i.offlineDraft, i.voiceDraft].map(
+                (text, n) => text && <p key={n}>{text}</p>,
+              )}
+            </details>
+          )}
           <h2>Evidence timeline</h2>
           {i.turns.length ? (
             i.turns.map((t) => (
