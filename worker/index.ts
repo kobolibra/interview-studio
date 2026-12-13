@@ -57,19 +57,13 @@ export default {
     const url = new URL(req.url);
     const authResponse = await googleAuthRoute(req, env);
     if (authResponse) return authResponse;
-    if (!(await authorized(req, env))) {
-      if (
-        (req.method === 'GET' || req.method === 'HEAD') &&
-        (url.pathname === '/' ||
-          req.headers.get('Sec-Fetch-Mode') === 'navigate') &&
-        !url.pathname.startsWith('/api/')
-      )
-        return new Response(null, {
-          status: 303,
-          headers: { Location: '/auth/sign-in', 'Cache-Control': 'no-store' },
-        });
+    const owner = await authorized(req, env);
+    if (
+      !owner &&
+      (url.pathname.startsWith('/api/') ||
+        !['GET', 'HEAD'].includes(req.method))
+    )
       return json({ error: 'Google sign-in required.' }, 401);
-    }
     if (url.pathname === '/api/status')
       return json({
         enabled: freeGate(env) && !!env.LIVE_MODEL,
@@ -279,6 +273,20 @@ export default {
     headers.set('Permissions-Policy', 'microphone=(self), camera=()');
     headers.set('Referrer-Policy', 'no-referrer');
     headers.set('X-Content-Type-Options', 'nosniff');
+    if (
+      owner &&
+      req.method === 'GET' &&
+      response.status === 200 &&
+      headers.get('Content-Type')?.startsWith('text/html')
+    ) {
+      headers.delete('Content-Length');
+      headers.delete('ETag');
+      headers.delete('Content-Encoding');
+      return new Response(
+        (await response.text()).replace('<html ', '<html data-owner="true" '),
+        { headers },
+      );
+    }
     return new Response(response.body, { status: response.status, headers });
   },
 };

@@ -44,6 +44,7 @@ export class LiveInterview {
   connectedAt?: number;
   consumedHandle?: string;
   continuingAnswer = false;
+  recoveryWait?: AbortController;
   cancelRotation() {
     clearTimeout(this.rotationTimer);
     this.rotationTimer = undefined;
@@ -441,6 +442,30 @@ export class LiveInterview {
       setTimeout(r, Math.min(500 * 2 ** this.retries, 4000)),
     );
     if (this.stopped) return;
+    if (globalThis.navigator?.onLine === false) {
+      const wait = (this.recoveryWait = new AbortController());
+      await new Promise<void>((resolve) => {
+        const done = () => wait.abort();
+        const timer = setTimeout(done, 30000);
+        wait.signal.addEventListener(
+          'abort',
+          () => {
+            clearTimeout(timer);
+            window.removeEventListener('online', done);
+            resolve();
+          },
+          { once: true },
+        );
+        window.addEventListener('online', done);
+        if (navigator.onLine) done();
+      });
+      this.recoveryWait = undefined;
+      if (this.stopped) return;
+      if (!navigator.onLine)
+        return this.fail(
+          'Still offline. Transcript retained. Resume when online.',
+        );
+    }
     try {
       await this.connect();
     } catch (error) {
@@ -485,6 +510,7 @@ export class LiveInterview {
     if (this.stopped) return;
     this.cancelRotation();
     this.stopped = true;
+    this.recoveryWait?.abort();
     this.generation++;
     this.session?.close();
     this.audio.close();

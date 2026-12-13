@@ -15,9 +15,10 @@ const cookiePair = (response: Response, name: string) => response.headers.getSet
 
 afterEach(() => vi.unstubAllGlobals());
 
-it('requires sign-in for the app and rejects unauthenticated assets and API requests', async () => {
- expect((await request('/')).headers.get('Location')).toBe('/auth/sign-in');
- expect((await request('/assets/studio.js')).status).toBe(401);
+it('serves local practice while protecting all AI routes', async () => {
+ expect((await request('/')).status).toBe(200);
+ for (const path of ['/api/status','/api/models','/api/assess','/api/live-token']) expect((await request(path)).status).toBe(401);
+ expect((await request('/assets/studio.js')).status).toBe(200);
  expect((await request('/api/live-token', {method: 'POST'})).status).toBe(401);
 });
 
@@ -89,4 +90,17 @@ it('explains missing cookies and cancellations, and never reflects untrusted err
  const page = await (await request('/auth/sign-in?failed=%3Cscript%3E')).text();
  expect(page).toContain('Error: unknown');
  expect(page).not.toContain('<script>');
+});
+
+it('selects the owner database only for an authenticated document', async () => {
+ const html = '<!doctype html><html lang="en"><body></body></html>';
+ const config = {...env, ASSETS: {fetch:async()=>new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8'}})}};
+ const signed = await new SignJWT({email:owner,sub:'123'})
+   .setProtectedHeader({alg:'HS256'}).setIssuer(origin).setAudience('session:'+env.GOOGLE_CLIENT_ID)
+   .setIssuedAt().setExpirationTime('2m').sign(new TextEncoder().encode(env.SESSION_SIGNING_KEY));
+ for (const value of ['', signed+'invalid', signed]) {
+   const response = await worker.fetch(new Request(origin+'/',{headers:{Cookie:'__Host-interview-session='+value}}),config);
+   expect(response.headers.get('Cache-Control')).toContain('no-store');
+   expect((await response.text()).includes('data-owner="true"')).toBe(value===signed);
+ }
 });

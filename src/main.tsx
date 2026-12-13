@@ -27,7 +27,7 @@ import {
   BookOpen,
   Search,
 } from 'lucide-react';
-import { db, exportData, importData, deleteData } from './db';
+import { guest, db, exportData, importData, deleteData } from './db';
 import {
   uid,
   domains,
@@ -230,6 +230,10 @@ function App() {
           </span>
         </header>
         <main>
+          {guest && <div className="guestNotice">
+            <span>{t('Local practice · Saved separately on this browser. Sign in for private records and AI.', '本地练习 · 数据在此浏览器独立保存。登录后可使用私人资料和 AI。')}</span>
+            <a href="/auth/google">{t('Sign in', '登录')}</a>
+          </div>}
           {error && (
             <div className="alert" role="alert">
               {error}
@@ -865,7 +869,7 @@ function App() {
           )}
           {page === 'Settings' && (
             <>
-              {import.meta.env.PROD && (
+              {import.meta.env.PROD && !guest && (
                 <form method="post" action="/auth/logout" className="actions">
                   <button type="submit">
                     {t('Sign out of Google session', '退出登录')}
@@ -1500,7 +1504,13 @@ function SessionPanel({
       persist({ ...cur.current, status: 'paused' });
     };
     window.addEventListener('pagehide', suspend);
-    window.addEventListener('offline', suspend);
+    const networkLost = () => {
+      const currentLive = live.current;
+      if (!currentLive || currentLive.stopped || currentLive.state === 'reconnecting') return;
+      if (!currentLive.session) return suspend();
+      currentLive.closed(0, '', !!currentLive.consumedHandle);
+    };
+    window.addEventListener('offline', networkLost);
     const timer = setInterval(() => {
       if (
         ['listening', 'speaking', 'reconnecting'].includes(stateRef.current)
@@ -1520,7 +1530,7 @@ function SessionPanel({
     }, 1000);
     return () => {
       window.removeEventListener('pagehide', suspend);
-      window.removeEventListener('offline', suspend);
+      window.removeEventListener('offline', networkLost);
       clearInterval(timer);
       live.current?.pause();
     };
@@ -1635,7 +1645,7 @@ function SessionPanel({
             : liveState === 'paused'
               ? gateway?.enabled
                 ? 'Choose voice or local rehearsal.'
-                : 'Voice locked · Check Settings. Local practice is available.'
+                : 'Voice requires owner sign-in and an enabled gateway. Local practice is available.'
               : 'Local structured prompts · No AI assessment during practice.'}
         </p>
         {message && (

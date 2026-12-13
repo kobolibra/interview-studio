@@ -111,7 +111,12 @@ test('synthetic microphone through actual WebAudio capture and playback', async 
   await expect(page.getByText('Evidence timeline')).toBeVisible();
 });
 
-for (const trigger of ['transport', 'planned', 'resumed-drop'] as const) {
+for (const trigger of [
+  'transport',
+  'planned',
+  'resumed-drop',
+  'offline',
+] as const) {
   test(
     'first question then automatic ' + trigger + ' reconnect',
     async ({ page }) => {
@@ -182,7 +187,12 @@ for (const trigger of ['transport', 'planned', 'resumed-drop'] as const) {
           if (msg.realtimeInput?.audio) {
             if (n === 1) {
               if (++firstPackets === 3) {
-                if (trigger === 'transport')
+                if (trigger === 'offline') {
+                  void page
+                    .context()
+                    .setOffline(true)
+                    .then(() => ws.close({ code: 1006, reason: '' }));
+                } else if (trigger === 'transport')
                   void ws.close({ code: 1012, reason: 'server restart' });
                 else ws.send(JSON.stringify({ goAway: { timeLeft: '4s' } }));
               }
@@ -229,6 +239,14 @@ for (const trigger of ['transport', 'planned', 'resumed-drop'] as const) {
       await page.getByRole('button', { name: 'Practice', exact: true }).click();
       await page.getByRole('button', { name: 'Enter session' }).click();
       await page.getByText('Start live voice').click();
+      if (trigger === 'offline') {
+        await expect
+          .poll(() => page.evaluate(() => navigator.onLine))
+          .toBe(false);
+        await page.waitForTimeout(2500);
+        expect(requests).toHaveLength(1);
+        await page.context().setOffline(false);
+      }
       if (trigger === 'planned') {
         const alert = page.getByRole('alert');
         await expect(alert).toContainText(
@@ -251,7 +269,9 @@ for (const trigger of ['transport', 'planned', 'resumed-drop'] as const) {
         );
       }
       expect(openers).toBe(1);
-      expect(sockets).toBe(trigger === 'transport' ? 2 : 3);
+      expect(sockets).toBe(
+        trigger === 'transport' || trigger === 'offline' ? 2 : 3,
+      );
       expect(requests.at(-1).resumeHandle).toBeUndefined();
       expect(requests.at(-1).interview.turns[0].text).toBe(
         'What was your role?',

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ShieldCheck, LockKeyhole } from 'lucide-react';
+import { guest } from './db';
 interface Status {
   enabled: boolean;
   secret: boolean;
@@ -12,6 +13,7 @@ interface Status {
 export function useGateway() {
   const [gateway, set] = useState<Status | null | undefined>();
   useEffect(() => {
+    if (guest) { set(null); return; }
     let active = true;
     fetch('/api/status', { cache: 'no-store' })
       .then(async (r) => {
