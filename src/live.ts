@@ -28,6 +28,8 @@ export class LiveInterview {
   generation = 0;
   retries = 0;
   dropping = false;
+  draining = false;
+  stamp: Partial<Record<Turn['speaker'], number>> = {};
   sent = 0;
   received = 0;
   openedAt = 0;
@@ -160,6 +162,7 @@ export class LiveInterview {
       : result.message;
     this.fail(message + ' [' + detail + first + ']');
   }
+  onCaption?: (speaker: Turn['speaker'], text: string) => void;
   pending = { candidate: '', interviewer: '' };
   history: Turn[];
   replay?: Turn;
@@ -176,6 +179,12 @@ export class LiveInterview {
     this.handle =
       sessionStorage.getItem('resume-v2:' + interview.id) || undefined;
     if (this.handle) this.firstDisconnect = 'manual resume';
+    this.audio.onDrained = () => {
+      if (this.draining && !this.stopped && this.state === 'speaking') {
+        this.draining = false;
+        this.setState('listening');
+      }
+    };
     this.audio.onLost = () =>
       this.fail('Microphone disconnected. Check your device before resuming.');
   }
@@ -369,17 +378,23 @@ export class LiveInterview {
     }
     if (c?.inputTranscription?.text) {
       this.inputFragments++;
+      this.stamp.candidate ??= Date.now();
       this.pending.candidate += c.inputTranscription.text;
+      this.onCaption?.('candidate', this.pending.candidate);
     }
     if (!this.dropping && !c?.interrupted) {
-      if (c?.outputTranscription?.text)
+      if (c?.outputTranscription?.text) {
+        this.stamp.interviewer ??= Date.now();
         this.pending.interviewer += c.outputTranscription.text;
+        this.onCaption?.('interviewer', this.pending.interviewer);
+      }
       for (const part of c?.modelTurn?.parts || []) {
         if (
           part.inlineData?.data &&
           part.inlineData.mimeType?.startsWith('audio/pcm')
         ) {
           clearTimeout(this.openingTimer);
+          this.draining = false;
           this.received++;
           try {
             this.audio.play(part.inlineData.data);
@@ -400,19 +415,27 @@ export class LiveInterview {
       }
       this.flush();
       this.dropping = false;
-      this.setState('listening');
+      this.draining = this.audio.queue.size > 0;
+      this.setState(this.draining ? 'speaking' : 'listening');
     }
     if (m.goAway) this.scheduleRotation(m.goAway.timeLeft);
   }
   flush() {
-    for (const speaker of ['candidate', 'interviewer'] as const) {
+    this.onCaption?.('interviewer', '');
+    const speakers: Turn['speaker'][] = ['candidate', 'interviewer'];
+    speakers.sort(
+      (a, b) => (this.stamp[a] ?? Infinity) - (this.stamp[b] ?? Infinity),
+    );
+    for (const speaker of speakers) {
+      const at = this.stamp[speaker] ?? Date.now();
+      delete this.stamp[speaker];
       const text = this.pending[speaker].trim();
       this.pending[speaker] = '';
       if (!text) continue;
       const replay = this.replay;
       this.replay = undefined;
       if (replay?.speaker === speaker && text === replay.text) continue;
-      const turn = { id: uid(), speaker, text, at: Date.now() };
+      const turn = { id: uid(), speaker, text, at };
       this.history = [...this.history.slice(-5), turn];
       this.onTurn(turn);
     }
@@ -476,8 +499,38 @@ export class LiveInterview {
       );
     }
   }
+  sendTyped(raw: string) {
+    const text = raw.trim();
+    if (
+      !text ||
+      text.length > 2000 ||
+      this.stopped ||
+      !this.session ||
+      this.state !== 'listening' ||
+      !this.audio.muted ||
+      this.dropping
+    )
+      return false;
+    try {
+      this.session.sendRealtimeInput({ text });
+    } catch {
+      this.fail('Could not send. Your draft is retained.');
+      return false;
+    }
+    this.flush();
+    const turn: Turn = {
+      id: uid(),
+      at: Date.now(),
+      speaker: 'candidate',
+      text,
+    };
+    this.history = [...this.history.slice(-5), turn];
+    this.onTurn(turn);
+    return true;
+  }
   interrupt() {
-    this.dropping = this.state === 'speaking';
+    this.dropping = this.state === 'speaking' && !this.draining;
+    this.draining = false;
     this.metrics.push({
       event: 'manual-interruption-to-clear',
       ms: this.audio.interrupt(),

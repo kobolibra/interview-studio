@@ -1,3 +1,29 @@
+## Current release evidence · 13 December 2026
+
+The signed-out site offers local practice using a separate guest database. The original owner database is selected only by the signed-in document. Anyone controlling a browser profile may access its local storage. The owner session remains mandatory for status, models, live credentials and assessment. Settings is public for local configuration.
+
+### Real provider checks
+
+A temporary signed, expiring, fixed-scenario Worker diagnostic used the deployed free gate and Gemini 4 Live. It did not grant a browser session or return credentials, audio, transcripts or session handles. The diagnostic was removed after the tests. All four runs received HTTP 200 for constrained credential creation and 101 for WebSocket upgrade. This exercise used a direct Worker test client, not the app browser or a physical microphone. Normal voice remains browser-to-Google.
+
+| Input after opening | Sent frames | Opening PCM chunks | Input transcription | Reply |
+| --- | ---: | ---: | --- | --- |
+| Synthetic English speech, automatic activity detection | 285 | 23 | No | No follow-up within the 40 s overall window |
+| Same speech, explicit activity start and end | 285 | 29 | No | No follow-up within the 40 s overall window |
+| Same speech using media chunks plus trailing silence, then a text control | 325 | 37 | No | 36 PCM chunks after text |
+| Fictional Gemini speech looped back in memory, 24 to 16 kHz, automatic detection | 270 | 43 | Yes | 24 PCM chunks, no text control |
+
+Frames are 40 ms mono PCM16. The loopback contained 240 speech frames and 30 trailing silent frames. Only presence of transcripts and PCM was checked. Semantic relevance, acoustic quality and human speech recognition remain unverified. All runs returned a resumption handle. No handle was exercised in the real tests. Neither the reported 1006 nor 1008 was reproduced here. The text control delay includes a deliberate 5.5 s wait. It does not establish any latency percentile.
+
+### Product changes and boundaries
+
+- Confirmed JD focus is a source ID. CV suggestions use local topic overlap. Unconfirmed data, résumé text and story text stay out of provider requests. A new snapshot includes only confirmed stories linked to confirmed requirements.
+- Offline practice uses bilingual rules for role, round, pressure, answer cues and previous questions. Adaptive practice uses the last comparable session's first unmatched cue. A missing keyword is not a negative evaluation. Historical source IDs and exact candidate quotes are verified again before showing a score.
+- Audio captions update while fragments arrive. Transcript time is the first fragment receipt time, not the acoustic onset. Playback remains stoppable after turn completion. While muted, a user can explicitly send a redacted typed answer. No automatic submission.
+- Unit and synthetic browser results below the historical heading refer to earlier builds. Current regression covers 66 unit cases, including simulated connection rotations, typed input, fixed evidence anchors, duplicate IDs and five domain packs. All 20 Chromium browser cases passed on desktop and Pixel 7 emulation. The workerd OAuth runtime check and the production build passed.
+
+## Historical evidence from earlier releases
+
 # Interview acceptance · 13 December 2026
 
 ## Reproducible evidence

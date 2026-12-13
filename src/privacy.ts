@@ -30,6 +30,8 @@ export function providerInput(
     id: i.id,
     opportunityId: i.opportunityId,
     created: i.created,
+    adaptiveIndex: i.mode === 'Adaptive Practice' ? i.adaptiveIndex : undefined,
+    focusId: requirements.find((r) => r.id === i.focusId)?.id,
     mode: i.mode,
     round: i.round,
     pressure: i.pressure,

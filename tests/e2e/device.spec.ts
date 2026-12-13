@@ -96,7 +96,7 @@ test('synthetic microphone through actual WebAudio capture and playback', async 
   });
   await page.getByText('Stop playback').click();
   await page.getByText('Mute', { exact: true }).click();
-  await page.getByText('Unmute').click();
+  await page.getByRole('button', { name: 'Unmute', exact: true }).click();
   await page.getByText('Pause', { exact: true }).click();
   await expect(page.getByText('Explain your role.')).toBeVisible();
   const paused = packets;

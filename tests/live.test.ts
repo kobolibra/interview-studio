@@ -294,3 +294,59 @@ it('distinguishes no close event from browser code 1006', () => {
   expect(state.mock.lastCall?.[1]).toContain('no close event');
   expect(state.mock.lastCall?.[1]).not.toContain('1006');
 });
+
+it('keeps playback stoppable after network turn completion without swallowing the next question', () => {
+  const { live } = setup();
+  live.audio.queue.add({ stop: vi.fn(), disconnect: vi.fn() } as any);
+  const chunk = {
+    serverContent: {
+      modelTurn: {
+        parts: [{ inlineData: { mimeType: 'audio/pcm', data: 'AAA=' } }],
+      },
+      turnComplete: true,
+    },
+  };
+  live.message(chunk as any);
+  expect(live.state).toBe('speaking');
+  live.interrupt();
+  expect(live.state).toBe('listening');
+  live.message(chunk as any);
+  expect(live.audio.play).toHaveBeenCalledTimes(2);
+});
+it('timestamps transcripts at first fragment and preserves speaker order', () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(1000);
+  const { live, turn } = setup();
+  live.message({
+    serverContent: { outputTranscription: { text: 'Tell me' } },
+  } as any);
+  vi.setSystemTime(3010);
+  live.message({
+    serverContent: {
+      inputTranscription: { text: 'I did' },
+      turnComplete: true,
+    },
+  } as any);
+  expect(turn.mock.calls.map(([t]) => [t.speaker, t.at])).toEqual([
+    ['interviewer', 1000],
+    ['candidate', 3010],
+  ]);
+});
+
+it('requires mute to send a typed answer and stores it once without resending on failure', () => {
+  const { live, turn } = setup();
+  const sendRealtimeInput = vi.fn();
+  live.session = { sendRealtimeInput, close: vi.fn() } as any;
+  live.state = 'listening';
+  expect(live.sendTyped('draft')).toBe(false);
+  live.audio.muted = true;
+  expect(live.sendTyped('  My example  ')).toBe(true);
+  expect(sendRealtimeInput).toHaveBeenCalledWith({ text: 'My example' });
+  expect(turn).toHaveBeenCalledTimes(1);
+  sendRealtimeInput.mockImplementation(() => {
+    throw Error();
+  });
+  expect(live.sendTyped('do not lose')).toBe(false);
+  expect(turn).toHaveBeenCalledTimes(1);
+  expect(live.state).toBe('error');
+});

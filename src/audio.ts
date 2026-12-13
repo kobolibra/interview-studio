@@ -1,4 +1,5 @@
 export class AudioIO {
+  onDrained?: () => void;
   onLost?: () => void;
   context?: AudioContext;
   stream?: MediaStream;
@@ -71,7 +72,9 @@ export class AudioIO {
     node.start(start);
     this.next = start + buffer.duration;
     this.queue.add(node);
-    node.onended = () => this.queue.delete(node);
+    node.onended = () => {
+      if (this.queue.delete(node) && !this.queue.size) this.onDrained?.();
+    };
     return start - this.context.currentTime;
   }
   interrupt() {

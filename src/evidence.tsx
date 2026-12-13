@@ -1,3 +1,4 @@
+import { resumeClues } from './director';
 import { verifyAssessment } from './assessment';
 import type { Interview, Opportunity, Story } from './domain';
 
@@ -15,6 +16,7 @@ export function EvidenceLink({
   zh: boolean;
 }) {
   const req = op.requirements.find((r) => r.id === id)!;
+  const clues = resumeClues(req.quote, op.resume);
   const valid = stories.filter((s) => s.confirmed);
   const selected = valid.find((s) => s.id === req.storyId);
   return (
@@ -44,6 +46,23 @@ export function EvidenceLink({
           ))}
         </select>
       </label>
+      {!selected && clues.length > 0 && (
+        <details>
+          <summary>
+            {zh
+              ? '简历关键词线索 · 请核实'
+              : 'Possible résumé links · verify first'}
+          </summary>
+          {clues.map((c, n) => (
+            <blockquote key={n}>{c}</blockquote>
+          ))}
+          <small>
+            {zh
+              ? '只做本地主题匹配，不自动认定经历。'
+              : 'Local topic overlap only. Confirm your own experience in Knowledge.'}
+          </small>
+        </details>
+      )}
       {selected && (
         <blockquote>
           {selected.action}
@@ -74,6 +93,13 @@ export function Comparisons({
         const key = JSON.stringify([
           i.opportunityId,
           i.mode,
+          i.focusId,
+          i.snapshot.opportunity.level,
+          i.snapshot.opportunity.domain,
+          i.minutes,
+          i.snapshot.opportunity.requirements.find(
+            (r) => r.id === item.requirementId,
+          )?.quote,
           i.round,
           i.language,
           i.pressure,

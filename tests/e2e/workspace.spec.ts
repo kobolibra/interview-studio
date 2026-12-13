@@ -34,11 +34,13 @@ test('local preparation, practice, review and persistence', async ({
     page.getByRole('heading', { name: 'Transaction Banking Manager' }),
   ).toBeVisible();
   await page.getByRole('checkbox').first().check();
+  await expect(page.getByText('Evidence check')).toBeVisible();
   await page.screenshot({
     path: `test-results/screens/${testInfo.project.name}-opportunity.png`,
     fullPage: true,
   });
   await page.getByRole('button', { name: 'Practice', exact: true }).click();
+  await page.getByLabel('Practice focus').selectOption({ index: 1 });
   await page.getByRole('button', { name: 'Enter session' }).click();
   await page.getByRole('button', { name: 'Use offline text' }).click();
   await page
@@ -58,6 +60,13 @@ test('local preparation, practice, review and persistence', async ({
   });
   await page.getByRole('button', { name: 'End & review' }).click();
   await expect(page.getByText('AI assessment not run')).toBeVisible();
+  await expect(page.locator('.reviewGuide a').first()).toContainText(
+    'compared two solutions',
+  );
+  await page.locator('.reviewGuide a').first().click();
+  await expect(page.locator('.turn:target')).toContainText(
+    'compared two solutions',
+  );
   await page
     .getByLabel('Reflection & next practice')
     .fill('Bring the measured result and my individual contribution.');

@@ -1473,3 +1473,16 @@ button:disabled {
 
 .guestNotice{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 16px;margin-bottom:24px;border:1px solid #c3d7cf;border-radius:10px;color:#264e45;background:#edf5f1;font-size:14px;line-height:1.55}
 .guestNotice a{color:inherit;font-weight:600;white-space:nowrap;text-underline-offset:4px;padding:6px}
+
+.reviewGuide,.prepBrief{margin-bottom:32px;padding:24px;border:1px solid var(--border);border-radius:14px;background:#fff;overflow-wrap:anywhere}
+.reviewGuide h2,.prepBrief h3{margin:12px 0 8px}
+.nextProbe{font-size:20px;line-height:1.45;letter-spacing:-.02em;color:var(--green)}
+.signalRow{display:grid;grid-template-columns:minmax(110px,28%) 1fr;gap:12px;align-items:baseline;border-top:1px solid var(--border);padding:14px 0;font-size:14px;line-height:1.55}
+.signalRow a{color:#1b5b4a;text-decoration:underline;text-decoration-color:#93b3a6;text-underline-offset:4px}
+.signalRow span,.prepBrief small{color:#52665d}
+.turn:target{background:#e5f1ea;outline:2px solid #427463;outline-offset:4px}
+.turn{scroll-margin:90px 0}
+.prepBrief{padding:16px;background:#f2f6f1}
+.prepBrief blockquote{margin:12px 0;padding-left:12px;border-left:2px solid #609080}
+.coachHint{max-width:680px;margin:12px auto;padding:16px;background:var(--light);border-radius:12px}
+@media(max-width:680px){.reviewGuide{padding:16px}.signalRow{grid-template-columns:1fr;gap:4px}.nextProbe{font-size:18px}.setup select{max-width:100%}}

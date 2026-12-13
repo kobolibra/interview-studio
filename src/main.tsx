@@ -1,3 +1,5 @@
+import { ReviewGuide, Preparation } from './ReviewGuide';
+import { adaptiveTarget, nextQuestion, reviewSignals } from './director';
 import { EvidenceLink, Comparisons } from './evidence';
 import { GatewayStatus, useGateway } from './Gateway';
 import { providerInput, consentText } from './privacy';
@@ -33,7 +35,6 @@ import {
   domains,
   extractRequirements,
   starterQuestion,
-  offlineFollowup,
   appendTurn,
   anchors,
   type Opportunity,
@@ -103,6 +104,7 @@ function App() {
     }
   }
   async function start(config: {
+    focusId?: string;
     mode: string;
     round: string;
     pressure: string;
@@ -120,12 +122,22 @@ function App() {
       status: 'active',
       snapshot: {
         opportunity: structuredClone(op),
-        stories: structuredClone(stories.filter((s) => s.confirmed)),
+        stories: structuredClone(
+          stories.filter(
+            (s) =>
+              s.confirmed &&
+              op.requirements.some((r) => r.confirmed && r.storyId === s.id),
+          ),
+        ),
       },
       rubricVersion: 'bars-1.0',
       selfNotes: '',
       elapsedSeconds: 0,
     };
+    if (i.mode === 'Adaptive Practice') {
+      const target = adaptiveTarget(i, sessions);
+      if (target !== undefined && target >= 0) i.adaptiveIndex = target;
+    }
     await db.sessions.put(i);
     setActive(i);
     await refresh();
@@ -230,10 +242,17 @@ function App() {
           </span>
         </header>
         <main>
-          {guest && <div className="guestNotice">
-            <span>{t('Local practice · Saved separately on this browser. Sign in for private records and AI.', '本地练习 · 数据在此浏览器独立保存。登录后可使用私人资料和 AI。')}</span>
-            <a href="/auth/google">{t('Sign in', '登录')}</a>
-          </div>}
+          {guest && (
+            <div className="guestNotice">
+              <span>
+                {t(
+                  'Local practice · Saved separately on this browser. Sign in for private records and AI.',
+                  '本地练习 · 数据在此浏览器独立保存。登录后可使用私人资料和 AI。',
+                )}
+              </span>
+              <a href="/auth/google">{t('Sign in', '登录')}</a>
+            </div>
+          )}
           {error && (
             <div className="alert" role="alert">
               {error}
@@ -513,8 +532,8 @@ function App() {
                         </div>
                         <p className="muted">
                           {t(
-                            'These are source lines, not an AI analysis. Confirm only genuine job requirements.',
-                            '以下是原文逐行提取，不是 AI 分析。请仅确认真实岗位要求。',
+                            'Check each excerpt against the original JD. Confirm only genuine requirements.',
+                            '请对照原始职位描述核实以下摘录，仅确认真实的岗位要求。',
                           )}
                         </p>
                         {op.requirements.map((r) => (
@@ -558,6 +577,7 @@ function App() {
                         <Research op={op} save={saveOp} />
                       </section>
                       <aside className="contextpanel">
+                        <Preparation op={op} stories={stories} zh={zh} />
                         <h3>{t('Preparation lens', '准备视角')}</h3>
                         <p>
                           {t('Domain pack', '领域包')} v
@@ -784,7 +804,16 @@ function App() {
               {stories.length ? (
                 stories
                   .filter((s) =>
-                    (s.title + s.action)
+                    [
+                      s.title,
+                      s.action,
+                      s.task,
+                      s.result,
+                      s.situation,
+                      s.reflection,
+                      s.source,
+                    ]
+                      .join(' ')
                       .toLowerCase()
                       .includes(filter.toLowerCase()),
                   )
@@ -1333,6 +1362,7 @@ function Setup({
           e.preventDefault();
           const f = new FormData(e.currentTarget);
           start({
+            focusId: String(f.get('focusId') || '') || undefined,
             mode: String(f.get('mode')),
             round: String(f.get('round')),
             pressure: String(f.get('pressure')),
@@ -1352,6 +1382,20 @@ function Setup({
                 {o.company} · {o.role}
               </option>
             ))}
+          </select>
+        </label>
+        <label>
+          Practice focus / 训练重点
+          <select key={selected} name="focusId">
+            <option value="">Whole role / 岗位全貌</option>
+            {ops
+              .find((o) => o.id === selected)
+              ?.requirements.filter((r) => r.confirmed && r.kind === 'explicit')
+              .map((r) => (
+                <option value={r.id} key={r.id}>
+                  {r.quote}
+                </option>
+              ))}
           </select>
         </label>
         <div className="formgrid">
@@ -1468,8 +1512,10 @@ function SessionPanel({
     [message, setMessage] = useState(''),
     [voice, setVoice] = useState(false),
     [muted, setMuted] = useState(false),
+    [partial, setPartial] = useState(''),
     [captions, setCaptions] = useState(true),
     [answer, setAnswer] = useState(''),
+    [typed, setTyped] = useState(''),
     [elapsed, setElapsed] = useState(interview.elapsedSeconds || 0);
   const elapsedRef = useRef(interview.elapsedSeconds || 0),
     stateRef = useRef<LiveState>('paused');
@@ -1506,7 +1552,12 @@ function SessionPanel({
     window.addEventListener('pagehide', suspend);
     const networkLost = () => {
       const currentLive = live.current;
-      if (!currentLive || currentLive.stopped || currentLive.state === 'reconnecting') return;
+      if (
+        !currentLive ||
+        currentLive.stopped ||
+        currentLive.state === 'reconnecting'
+      )
+        return;
       if (!currentLive.session) return suspend();
       currentLive.closed(0, '', !!currentLive.consumedHandle);
     };
@@ -1542,7 +1593,7 @@ function SessionPanel({
       !gateway?.enabled ||
       !confirm(
         consentText +
-          'live audio plus the last six turns on a fresh connection?',
+          'live audio, answers you explicitly send, and the last six turns on a fresh connection?',
       )
     )
       return;
@@ -1560,6 +1611,13 @@ function SessionPanel({
       },
       add,
     );
+    live.current.onCaption = (speaker, text) =>
+      setPartial(
+        text
+          ? (speaker === 'candidate' ? 'You · ' : 'Interviewer · ') +
+              text.slice(-320)
+          : '',
+      );
     await live.current.start();
   }
   function offline() {
@@ -1636,17 +1694,21 @@ function SessionPanel({
           }
         </h2>
         <p>
-          {voice
-            ? captions &&
-              liveState === 'listening' &&
-              current.turns.at(-1)?.speaker === 'interviewer'
-              ? current.turns.at(-1)?.text
-              : 'Audio streams directly to Gemini. No recording is stored.'
-            : liveState === 'paused'
-              ? gateway?.enabled
-                ? 'Choose voice or local rehearsal.'
-                : 'Voice requires owner sign-in and an enabled gateway. Local practice is available.'
-              : 'Local structured prompts · No AI assessment during practice.'}
+          {voice && captions && partial
+            ? partial
+            : voice
+              ? captions &&
+                liveState === 'listening' &&
+                current.turns.at(-1)?.speaker === 'interviewer'
+                ? current.turns.at(-1)?.text
+                : muted
+                  ? 'Microphone muted. Unmute to speak.'
+                  : 'Audio streams directly to Gemini. Mute to type a redacted answer.'
+              : liveState === 'paused'
+                ? gateway?.enabled
+                  ? 'Choose voice or local rehearsal.'
+                  : 'Voice requires owner sign-in and an enabled gateway. Local practice is available.'
+                : 'Local structured prompts · No AI assessment during practice.'}
         </p>
         {message && (
           <div className="alert" role="alert">
@@ -1745,6 +1807,35 @@ function SessionPanel({
           )}
         </div>
       </div>
+      {voice && muted && liveState === 'listening' && (
+        <form
+          className="answerbox"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (live.current?.sendTyped(typed)) {
+              setTyped('');
+              setMessage('');
+            } else
+              setMessage(
+                'Wait for the current turn to end. Your draft is retained.',
+              );
+          }}
+        >
+          <label>
+            Type a redacted answer · sent to Gemini
+            <textarea
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              maxLength={2000}
+              rows={3}
+              required
+            />
+          </label>
+          <button className="primary" disabled={!typed.trim()}>
+            Send answer
+          </button>
+        </form>
+      )}
       {captions && (
         <div ref={transcript} className="transcript" aria-live="polite">
           {current.turns.map((t) => (
@@ -1758,6 +1849,18 @@ function SessionPanel({
           ))}
         </div>
       )}
+      {!voice && liveState === 'listening' && current.mode === 'Coaching' && (
+        <details className="coachHint">
+          <summary>
+            {current.language === '中文' ? '查看教练提示' : 'Show coaching cue'}
+          </summary>
+          {
+            reviewSignals(current.turns, current.language === '中文').find(
+              (c) => !c.turn,
+            )?.question
+          }
+        </details>
+      )}
       {!voice && liveState === 'listening' && (
         <form
           className="answerbox"
@@ -1765,27 +1868,22 @@ function SessionPanel({
             e.preventDefault();
             if (!answer.trim()) return;
             const at = Date.now();
-            const turns = [
+            const question = nextQuestion(cur.current, answer);
+            const turns: Turn[] = [
               ...cur.current.turns,
-              {
-                id: uid(),
-                speaker: 'candidate' as const,
-                text: answer.trim(),
-                at,
-              },
-              {
-                id: uid(),
-                speaker: 'interviewer' as const,
-                text: offlineFollowup(
-                  answer,
-                  cur.current.turns.filter((t) => t.speaker === 'candidate')
-                    .length,
-                  cur.current.language,
-                ),
-                at: at + 1,
-              },
+              { id: uid(), speaker: 'candidate', text: answer.trim(), at },
             ];
-            persist({ ...cur.current, turns });
+            if (question)
+              turns.push({
+                id: uid(),
+                speaker: 'interviewer',
+                text: question,
+                at: at + 1,
+              });
+            if (!question) {
+              cur.current = { ...cur.current, turns };
+              void finish();
+            } else persist({ ...cur.current, turns });
             setAnswer('');
           }}
         >
@@ -1956,6 +2054,7 @@ function Report({
       )}
       <div className="detailgrid">
         <section>
+          {i.status === 'ended' && <ReviewGuide i={i} />}
           <h2>Evidence timeline</h2>
           {i.turns.length ? (
             i.turns.map((t) => (

@@ -1,0 +1,248 @@
+import type { Interview, Turn } from './domain';
+
+type Pair = [string, string];
+const pick = (zh: boolean, p: Pair) => p[zh ? 1 : 0];
+const rounds: Record<string, Pair> = {
+  Recruiter: [
+    'What makes this move a sensible next step in your career?',
+    '为什么这份工作适合作为你的下一步？',
+  ],
+  'Behavioral / Competency': [
+    'Tell me about a time you had to win support from someone who disagreed with you.',
+    '请讲一次你争取持不同意见的人支持的经历。',
+  ],
+  Executive: [
+    'Which decision would you reserve for yourself in your first quarter, and why?',
+    '上任首个季度，哪项决定必须由你亲自拍板？为什么？',
+  ],
+  'Offer Discussion': [
+    'Which element of an offer would you trade for more responsibility?',
+    '为了获得更大的职责范围，你愿意在哪项录用条件上让步？',
+  ],
+  Case: [
+    'A service is growing while its contribution margin falls. What would you test first?',
+    '一项业务增长，但边际贡献率下降。你会先验证什么假设？',
+  ],
+};
+const domains: Record<string, Pair> = {
+  'Banking & transaction banking': [
+    'A corporate client needs same-day liquidity across entities. What constraints would you verify before recommending a cash pool?',
+    '企业需要跨实体调拨当日流动性。建议现金池之前，你会核查哪些限制？',
+  ],
+  'Payments & fintech': [
+    'A payout times out after submission. How would you establish its final state before retrying?',
+    '付款提交后超时。重试之前，如何确认交易最终状态？',
+  ],
+  'Asset management': [
+    'A client disputes a portfolio return. How would you reconcile cash flows, fees and the benchmark?',
+    '客户质疑组合回报，你会如何核对现金流、费用与基准？',
+  ],
+  'Strategy & management': [
+    'A new segment looks attractive. What evidence would make you reject entry?',
+    '新细分市场看似有吸引力，哪些证据会让你放弃进入？',
+  ],
+};
+export function focusLine(i: Interview) {
+  const o = i.snapshot.opportunity;
+  return o.requirements.find(
+    (r) =>
+      r.id === i.focusId &&
+      r.confirmed &&
+      r.kind === 'explicit' &&
+      r.text === r.quote &&
+      o.jd.includes(r.quote),
+  );
+}
+export function opening(i: Interview) {
+  const zh = i.language === '中文',
+    o = i.snapshot.opportunity;
+  const focus = focusLine(i)?.quote;
+  const q: Pair =
+    i.mode === 'Story Rehearsal'
+      ? [
+          'Which incident will you use, and what was at stake for you?',
+          '你想复盘哪个事件？当时你承担了什么责任？',
+        ]
+      : i.round === 'Domain / Technical'
+        ? (domains[o.domain] ?? [
+            'How would you test a critical assumption before implementation?',
+            '落地之前你会如何验证关键假设？',
+          ])
+        : (rounds[i.round] ?? [
+            'Tell me about an experience most relevant to this role. What were you personally responsible for?',
+            '请介绍一段与岗位相关的经历，重点说明你的个人职责。',
+          ]);
+  return (
+    (focus
+      ? (zh ? '岗位原文' : 'Role brief') +
+        ' · “' +
+        focus.slice(0, 240) +
+        (focus.length > 240 ? '…' : '') +
+        '”\n'
+      : '') + pick(zh, q)
+  );
+}
+const probes = [
+  [
+    /\b(?:i (?:decided|chose|approved|rejected|authorized)|my decision)\b|我(?:决定|选择|批准|否决|拍板)/i,
+    ['Decision authority', '决策权'],
+    [
+      'What specifically did you do, and which decisions were yours?',
+      '你具体做了什么？哪些决定由你本人负责？',
+    ],
+  ],
+  [
+    /\b(?:instead|versus|alternative|trade.off|compared|weighed)\b|取舍|对比|比较|替代|而非/i,
+    ['Alternatives', '方案取舍'],
+    [
+      'What alternative did you rule out, and on what grounds?',
+      '你排除了哪个备选方案？依据是什么？',
+    ],
+  ],
+  [
+    /\b(?:baseline|validated|verified|measured|control group)\b|基线|核实|验证|对照组|衡量/i,
+    ['Verification', '结果验证'],
+    [
+      'How did you verify the outcome against a baseline?',
+      '你用什么基线验证结果？',
+    ],
+  ],
+  [
+    /\b(?:risk|control|compliance|escalat\w*|regulat\w*)\b|风险|合规|内控|上报/i,
+    ['Risk & controls', '风险与控制'],
+    [
+      'What would have made you stop and escalate the decision?',
+      '什么情况下你会停止执行并向上升级？',
+    ],
+  ],
+  [
+    /\b(?:learned|learnt|next time|in hindsight|would change)\b|反思|下次|学到|重新来/i,
+    ['Reflection', '反思'],
+    [
+      'Looking back, what would you do differently?',
+      '回头看，你会改变什么做法？',
+    ],
+  ],
+  [
+    /\b(?:because|caused|attributed|causal)\b|归因|因果|导致|因为/i,
+    ['Causality', '因果'],
+    [
+      'What other factor could explain that result?',
+      '还有哪些因素可能解释这个结果？',
+    ],
+  ],
+] as const;
+export function reviewSignals(turns: Turn[], zh: boolean) {
+  const answers = turns.filter((t) => t.speaker === 'candidate');
+  return probes.map(([pattern, label, q]) => {
+    const turn = answers.find((t) => pattern.test(t.text));
+    const quote = turn?.text
+      .split(/(?<=[。！？.!?])\s*/u)
+      .find((s) => pattern.test(s));
+    return { label: label[zh ? 1 : 0], question: q[zh ? 1 : 0], turn, quote };
+  });
+}
+export function nextQuestion(i: Interview, answer: string) {
+  const zh = i.language === '中文';
+  const asked = new Set(
+    i.turns.filter((t) => t.speaker === 'interviewer').map((t) => t.text),
+  );
+  const turns = [
+    ...i.turns,
+    { id: 'current', speaker: 'candidate' as const, at: 0, text: answer },
+  ];
+  const gaps = reviewSignals(turns, zh);
+  const options: string[] = [];
+  const target = adaptivePrompt(i);
+  if (target && i.adaptiveIndex !== undefined && !gaps[i.adaptiveIndex].turn)
+    options.push(target);
+  if (answer.trim().length < (zh ? 10 : 40))
+    options.push(
+      zh
+        ? '请用一个具体例子展开，说明当时的情境。'
+        : 'Could you ground that in a specific example and describe the situation?',
+    );
+  if (i.round === 'Case')
+    options.push(
+      zh
+        ? '哪一项假设对结论最敏感？'
+        : 'Which assumption has the greatest effect on your conclusion?',
+    );
+  if (i.round === 'Offer Discussion')
+    options.push(
+      zh
+        ? '如果对方无法满足这一项，你的底线是什么？'
+        : 'If that term is unavailable, where is your walk-away point?',
+    );
+  if (i.mode === 'Story Rehearsal' && !/\bI\b|我/.test(answer))
+    options.push(
+      zh
+        ? '在这个事件中，你个人承担的任务是什么？'
+        : 'What task was yours personally in that situation?',
+    );
+  const order =
+    i.pressure === 'Challenging'
+      ? [5, 3, 2, 0, 1, 4]
+      : i.round === 'Domain / Technical'
+        ? [3, 2, 1, 5, 0, 4]
+        : [0, 1, 2, 3, 4, 5];
+  for (const k of order) if (!gaps[k].turn) options.push(gaps[k].question);
+  if (i.mode !== 'Focused Drill' && i.mode !== 'Story Rehearsal') {
+    for (const r of i.snapshot.opportunity.requirements.filter(
+      (r) => r.confirmed && r.id !== i.focusId,
+    )) {
+      const excerpt = r.quote.slice(0, 150);
+      options.push(
+        zh
+          ? '针对「' + excerpt + '」，请说明你会如何衡量成功。'
+          : 'For “' + excerpt + '”, how would you measure success?',
+      );
+    }
+  }
+  const next = options.find((q) => !asked.has(q));
+  if (next) return next;
+  return null;
+}
+
+export function adaptiveTarget(i: Interview, history: Interview[]) {
+  const candidates = history
+    .filter(
+      (s) =>
+        s.opportunityId === i.opportunityId &&
+        s.status === 'ended' &&
+        s.round === i.round &&
+        s.language === i.language &&
+        s.pressure === i.pressure &&
+        s.rubricVersion === i.rubricVersion &&
+        s.turns.some((t) => t.speaker === 'candidate'),
+    )
+    .sort((a, b) => b.created - a.created);
+  const prior = candidates[0];
+  if (!prior) return;
+  return reviewSignals(prior.turns, i.language === '中文').findIndex(
+    (s) => !s.turn,
+  );
+}
+export function adaptivePrompt(i: Interview) {
+  const index = i.adaptiveIndex;
+  if (i.mode !== 'Adaptive Practice' || index === undefined || !probes[index])
+    return;
+  return probes[index][2][i.language === '中文' ? 1 : 0];
+}
+export function resumeClues(jd: string, cv: string) {
+  const groups = [
+    /\b(?:kyc|aml|compliance|onboarding)\b|反洗钱|尽职调查|开户|合规/i,
+    /\b(?:payment[s]?|settlement|reconciliation|clearing)\b|支付|结算|清算|对账/i,
+    /\b(?:liquidity|treasury|cash management|working capital)\b|流动性|现金管理|营运资金/i,
+    /\b(?:portfolio|asset management|investment|funds?)\b|组合|投资|资管|基金/i,
+    /\b(?:clients?|stakeholders?|relationship|service)\b|客户|协调|利益相关方/i,
+    /\b(?:strategy|strategic|growth|economics)\b|战略|增长|经济性/i,
+  ];
+  const applicable = groups.filter((g) => g.test(jd));
+  if (!applicable.length) return [];
+  return cv
+    .split(/\n/)
+    .map((s) => s.trim())
+    .filter((s) => s.length && applicable.some((g) => g.test(s)))
+    .slice(0, 2);
+}
