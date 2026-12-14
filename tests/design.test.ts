@@ -115,3 +115,17 @@ it('does not branch by title for a prepared session', () => {
     'Alternative to Survey?',
   );
 });
+import { sourceIndex } from '../worker/design';
+it('indexes exact bilingual source spans without splitting surrogate pairs', () => {
+  const text =
+    'Assisted. No approval rights.\n参与迁移。未作审批。' + '🌐'.repeat(490);
+  const index = sourceIndex(text, 'C');
+  expect(index.get('C2')).toBe('No approval rights.');
+  expect(index.get('C4')).toBe('未作审批。');
+  expect(index.size).toBe(6);
+  for (const source of index.values()) {
+    expect(source.length).toBeLessThanOrEqual(800);
+    expect(text.includes(source)).toBe(true);
+    expect(source).not.toContain('�');
+  }
+});

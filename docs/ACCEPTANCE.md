@@ -1,3 +1,16 @@
+# Application design and Live checks · 14 December 2026
+
+The [fixed fictional inputs and observed provider responses](provider-check-2026-12-14.json) are dated observations, not deterministic expected wording. The temporary diagnostic was separate from the owner login. It required a short-lived signature, accepted only predefined cases and returned no credentials. The test client used a Worker socket, not an end-user browser. The application still sends audio directly from the browser.
+
+- First pass included unsupported premises. For instance, a candidate who delegated implementation was asked about overseeing operational onboarding. The revised prompt requests explicit verification or hypothetical questions for gaps. One revised response was rejected on citation validation.
+- The final design step supplies full authorized text plus source IDs. The model selects an ID and code resolves the exact quote. All seven final cases passed structural checks across sixteen stages. Client service tested a named migration, GSG tested global credit coordination and wallet share, and FIG tested origination and exposure. A different CV for client service triggered an operational experience check.
+- Source matches cannot prove correct interpretation. Case 5 conflated mapping oyster beds with designing a monitoring programme. Case 3 asked about incident handling despite an explicit denial. These remain quality failures. Do not treat inferred fit labels as verified facts.
+- Early test-client upgrades returned 101 with no PCM. The test harness subsequently matched application setup, encoded the short-lived credential and explicitly handled binary frames as array buffers. These changes were not isolated, so no root cause for prior device disconnects is claimed.
+- In the final English and Chinese runs, scripted text replies to real Live audio elicited a follow-up. Both had two completed interviewer turns, additional partial PCM and a 33-second harness timeout. Only completed interviewer turns and scripted replies went into assessment. English received one scored stage and Chinese two, each with matching candidate text. No grading calibration is implied. A resumption handle was observed but not exercised.
+- Regression included 99 unit and gateway tests, 28 desktop and mobile-emulated Chromium tests, production build and local OAuth runtime check. No physical microphone, device playback, VPN recovery, hour-long soak or acoustic latency percentiles are certified.
+
+- Audio-only loopback failed the reply criterion. After an opening with 47 PCM chunks, 272 frames of synthetic speech and silence at 16 kHz triggered input transcription but no next audio turn before the 72-second overall limit. Replaying interviewer audio is not a human answer.
+
 # Session-specific interview design · 14 December 2026
 
 In Studio, enter a new session and select Review materials before the first question. The owner can edit the session copy of the JD and résumé, add a letter and explicitly approve a single design call. Editing clears consent. The default path still omits résumé text. No original workspace attachments, notes or stories are added to the approved packet. Audio and review have separate confirmations. Exported sessions include the private documents. Use a trusted browser profile.

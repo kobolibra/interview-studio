@@ -100,8 +100,8 @@ it('disables all key-backed operations including catalog when the operator switc
 it('designs an unknown role through the authenticated SDK with approved documents only', async () => {
   const stage = (x: string) => ({
     competency: x,
-    jdQuote: 'lighthouse',
-    cvQuote: 'marine',
+    jdId: 'J1',
+    cvId: 'C1',
     match: 'transferable',
     hypothesis: 'verify',
     question: x + ' example?',
@@ -144,7 +144,14 @@ it('designs an unknown role through the authenticated SDK with approved document
   expect(fetcher).not.toHaveBeenCalled();
   const r = await request('/api/design', origin, input);
   expect(r.status).toBe(200);
-  expect(await r.json()).toEqual(output);
+  expect(await r.json()).toEqual({
+    ...output,
+    stages: output.stages.map(({ jdId, cvId, ...s }) => ({
+      ...s,
+      jdQuote: 'Maintain lighthouse',
+      cvQuote: 'marine safety',
+    })),
+  });
   expect(String(fetcher.mock.calls[0][1].body)).toContain('marine safety');
   expect(String(fetcher.mock.calls[0][1].body)).not.toContain('secret-note');
   expect(fetcher).toHaveBeenCalledTimes(1);

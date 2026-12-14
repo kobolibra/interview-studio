@@ -1,0 +1,563 @@
+{
+  "date": "2026-12-14",
+  "provider": "Gemini Developer API",
+  "text": "gemini-3.5-flash-lite",
+  "live": "gemini-4-live",
+  "synthetic": true,
+  "cv": [
+    "I audited mutual fund controls. At North Quay Custody I managed pension mandates, coordinated onboarding and escalated settlement breaks. I did not approve credit or own sales targets. My last project was Project Cedar: I introduced a dual-clock SLA tracker for a delayed mandate migration.",
+    "I originated three institutional mandates, negotiated fee floors and built pipeline forecasts. I left ongoing implementation to an operations team. I have never managed service incidents.",
+    "I mapped oyster beds and designed a tidal gate pilot at a wetland reserve. My only client contact was presenting salinity data to local volunteers."
+  ],
+  "jobs": [
+    [
+      "Institutional Client Service VP",
+      "Own pension client onboarding and manage SLA breaches during mandate migrations. Coordinate incident escalation and communicate settlement risk without promising unapproved remedies."
+    ],
+    [
+      "Global Subsidiaries Client Manager",
+      "Coordinate local credit limits with the global relationship team. Build account plans for multinational subsidiaries and estimate wallet share."
+    ],
+    [
+      "FIG Relationship Manager",
+      "Originate new mandates with financial institutions. Defend fee floors and balance counterparty risk against incremental revenue."
+    ],
+    [
+      "Coastal Habitat Lead",
+      "Restore tidal exchange in a degraded estuary. Design an oyster monitoring programme and negotiate tidal gate operation with fishing communities."
+    ]
+  ],
+  "cases": [
+    [
+      0,
+      0
+    ],
+    [
+      1,
+      0
+    ],
+    [
+      2,
+      0
+    ],
+    [
+      0,
+      1
+    ],
+    [
+      0,
+      2
+    ],
+    [
+      3,
+      2
+    ],
+    [
+      0,
+      0
+    ]
+  ],
+  "baseline": [
+    {
+      "n": 0,
+      "phase": "done",
+      "stages": [
+        [
+          "direct",
+          "At North Quay Custody I managed pension mandates, coordinated onboarding and escalated settlement breaks.",
+          "Can you walk me through a specific pension mandate migration where an SLA breach occurred and explain your exact role in resolving it?"
+        ],
+        [
+          "direct",
+          "I did not approve credit or own sales targets.",
+          "Tell me about a time you had to communicate high settlement risk to a client while lacking the authority to offer a direct remedy."
+        ],
+        [
+          "transferable",
+          "My last project was Project Cedar: I introduced a dual-clock SLA tracker for a delayed mandate migration.",
+          "What led to the delay in the mandate migration that prompted you to introduce the dual-clock SLA tracker in Project Cedar?"
+        ]
+      ],
+      "job": "Client Service Management",
+      "upgrade": 101,
+      "audio": [],
+      "questions": []
+    },
+    {
+      "n": 1,
+      "phase": "done",
+      "stages": [
+        [
+          "unverified",
+          "I did not approve credit or own sales targets.",
+          "How have you historically interacted with credit risk teams to align local limits without having direct approval authority?"
+        ],
+        [
+          "unverified",
+          "",
+          "What methodology would you apply to estimate subsidiary wallet share when historical client data is fragmented?"
+        ]
+      ],
+      "job": "Client Management"
+    },
+    {
+      "n": 2,
+      "phase": "done",
+      "stages": [
+        [
+          "unverified",
+          "",
+          "How have you influenced commercial pricing or defended margins in past operational or client-facing discussions without direct sales targets?"
+        ],
+        [
+          "transferable",
+          "I audited mutual fund controls.",
+          "How did your mutual fund controls audit experience shape your approach to evaluating counterparty risk in custody operations?"
+        ],
+        [
+          "direct",
+          "I introduced a dual-clock SLA tracker for a delayed mandate migration.",
+          "Walk me through the implementation of Project Cedar and how the dual-clock SLA tracker resolved the delayed mandate migration."
+        ]
+      ],
+      "job": "Relationship Management"
+    },
+    {
+      "n": 3,
+      "phase": "done",
+      "stages": [
+        [
+          "transferable",
+          "I originated three institutional mandates, negotiated fee floors and built pipeline forecasts.",
+          "Can you walk me through a complex pension mandate migration where you oversaw the operational onboarding steps rather than just the commercial negotiation?"
+        ],
+        [
+          "unverified",
+          "I left ongoing implementation to an operations team. I have never managed service incidents.",
+          "Given that you have not managed service incidents previously, how would you handle a critical settlement risk communication with an institutional client under pressure without making unauthorized promises?"
+        ]
+      ],
+      "job": "Client Service Management"
+    },
+    {
+      "n": 4,
+      "phase": "done",
+      "stages": [
+        [
+          "unverified",
+          "",
+          "Can you walk through a complex onboarding process you have managed from initiation to completion?"
+        ],
+        [
+          "transferable",
+          "My only client contact was presenting salinity data to local volunteers.",
+          "Regarding your experience presenting data to local volunteers, how did you handle unexpected pushback or difficult questions about the project risks?"
+        ]
+      ],
+      "job": "Institutional Client Service"
+    },
+    {
+      "n": 5,
+      "phase": "done",
+      "stages": [
+        [
+          "direct",
+          "designed a tidal gate pilot at a wetland reserve.",
+          "Can you walk me through the specific hydrological parameters you considered when designing the tidal gate pilot at the wetland reserve?"
+        ],
+        [
+          "transferable",
+          "mapped oyster beds",
+          "How did you translate your oyster bed mapping data into a structured monitoring protocol to track population health over time?"
+        ],
+        [
+          "unverified",
+          "My only client contact was presenting salinity data to local volunteers.",
+          "Given that your primary stakeholder experience was presenting data to volunteers, how do you plan to handle resistance from fishing communities regarding gate operations?"
+        ]
+      ],
+      "job": "Habitat Restoration Management"
+    },
+    {
+      "n": 6,
+      "phase": "done",
+      "stages": [
+        [
+          "direct",
+          "I managed pension mandates, coordinated onboarding and escalated settlement breaks.",
+          "在北码托管担任养老金 mandate 管理期间，当客户入驻或 mandate 迁移发生 SLA 违约时，您的标准应对流程是什么？"
+        ],
+        [
+          "transferable",
+          "I introduced a dual-clock SLA tracker for a delayed mandate migration.",
+          "在 Project Cedar 项目中，针对延迟的 mandate 迁移，您引入双钟 SLA 追踪器后是如何向客户沟通结算风险且避免过度承诺的？"
+        ]
+      ],
+      "job": "客户服务副总裁",
+      "upgrade": 101,
+      "audio": [],
+      "questions": []
+    }
+  ],
+  "revisedPrompt": [
+    {
+      "n": 0,
+      "phase": "design",
+      "error": "Unverified citation"
+    },
+    {
+      "n": 1,
+      "phase": "done",
+      "stages": [
+        [
+          "unverified",
+          "I did not approve credit or own sales targets.",
+          "How would you coordinate local credit limits with the global relationship team given your background in fund controls and custody operations?"
+        ],
+        [
+          "unverified",
+          "",
+          "How would you approach building an account plan and estimating wallet share for a new multinational subsidiary client?"
+        ],
+        [
+          "transferable",
+          "At North Quay Custody I managed pension mandates, coordinated onboarding and escalated settlement breaks.",
+          "When coordinating onboarding for complex pension mandates at North Quay Custody, what specific operational bottlenecks did you encounter and how did you resolve them?"
+        ]
+      ],
+      "job": "Global Subsidiaries Client Manager"
+    },
+    {
+      "n": 2,
+      "phase": "done",
+      "stages": [
+        [
+          "unverified",
+          "",
+          "Have you previously held direct commercial accountability for originating new mandates, or has your mandate management been strictly operational?"
+        ],
+        [
+          "transferable",
+          "I did not approve credit or own sales targets.",
+          "How would you approach negotiations with a key financial institution client pushing to compress fee floors while increasing credit exposure?"
+        ]
+      ],
+      "job": "Relationship Management"
+    },
+    {
+      "n": 3,
+      "phase": "done",
+      "stages": [
+        [
+          "unverified",
+          "I have never managed service incidents.",
+          "How would you handle an urgent settlement risk escalation from an institutional client while compliance review is still pending?"
+        ],
+        [
+          "transferable",
+          "I left ongoing implementation to an operations team.",
+          "How would you structure the workflow to manage SLA breaches during a complex pension mandate migration?"
+        ]
+      ],
+      "job": "Institutional Client Service"
+    },
+    {
+      "n": 4,
+      "phase": "done",
+      "stages": [
+        [
+          "unverified",
+          "",
+          "Have you previously managed institutional pension client onboarding or handled SLA breaches during mandate migrations?"
+        ],
+        [
+          "transferable",
+          "My only client contact was presenting salinity data to local volunteers.",
+          "How would you handle an urgent settlement risk notification to an institutional client without promising unapproved remedies?"
+        ]
+      ],
+      "job": "Institutional Client Service"
+    },
+    {
+      "n": 5,
+      "phase": "done",
+      "stages": [
+        [
+          "transferable",
+          "My only client contact was presenting salinity data to local volunteers",
+          "How would you approach negotiating tidal gate operations with a fishing community that is resistant to changes in water levels?"
+        ],
+        [
+          "direct",
+          "I mapped oyster beds and designed a tidal gate pilot at a wetland reserve",
+          "What steps did you take when designing the tidal gate pilot and mapping oyster beds at the wetland reserve?"
+        ],
+        [
+          "transferable",
+          "designed a tidal gate pilot at a wetland reserve",
+          "How would you scale a wetland reserve pilot to restore tidal exchange in a degraded estuary?"
+        ]
+      ],
+      "job": "Habitat Restoration and Community Relations Manager"
+    },
+    {
+      "n": 6,
+      "phase": "done",
+      "stages": [
+        [
+          "direct",
+          "At North Quay Custody I managed pension mandates, coordinated onboarding and escalated settlement breaks.",
+          "在North Quay Custody期间，您具体是如何主导养老金客户入驻流程的？请说明您处理过最具挑战性的入驻案例及其经过。"
+        ],
+        [
+          "direct",
+          "My last project was Project Cedar: I introduced a dual-clock SLA tracker for a delayed mandate migration.",
+          "在Project Cedar项目中，您引入的双时钟SLA追踪器是如何运作的？当发生延迟迁移时，您采取了哪些具体步骤来管理违约？"
+        ],
+        [
+          "transferable",
+          "I did not approve credit or own sales targets.",
+          "当发生结算断裂事件需要向上升级时，您在向客户传达风险的同时，如何确保自己不会越权做出未经批准的补救承诺？"
+        ]
+      ],
+      "job": "客户服务副总裁",
+      "upgrade": 101,
+      "audio": [],
+      "pcm": 0,
+      "questions": [],
+      "socketError": true
+    }
+  ],
+  "indexed": [
+    {
+      "n": 0,
+      "phase": "done",
+      "stages": [
+        [
+          "direct",
+          "My last project was Project Cedar: I introduced a dual-clock SLA tracker for a delayed mandate migration.",
+          "Can you walk me through how you handled the dual-clock SLA tracker during Project Cedar for the delayed mandate migration?"
+        ],
+        [
+          "direct",
+          "At North Quay Custody I managed pension mandates, coordinated onboarding and escalated settlement breaks.",
+          "What specific process did you follow to escalate settlement breaks, and how did you ensure you communicated risk without offering unapproved remedies?"
+        ]
+      ],
+      "job": "Institutional Client Service",
+      "upgrade": 101,
+      "audio": [
+        44,
+        42
+      ],
+      "pcm": 102,
+      "questions": [
+        "Welcome to the interview. To start, can you walk me through how you handled the dual-clock SLA tracker during Project Cedar for that delayed mandate migration?",
+        "I appreciate that connection, but I'd like to understand your specific role. What specific metrics or milestones triggered the use of that dual clock during the migration?"
+      ],
+      "frames": 216,
+      "setup": true,
+      "resume": true,
+      "timeout": true,
+      "close": 1000,
+      "scores": [
+        [
+          "assessed",
+          "stage-1",
+          1
+        ],
+        [
+          "not-assessed",
+          null,
+          0
+        ]
+      ]
+    },
+    {
+      "n": 1,
+      "phase": "done",
+      "stages": [
+        [
+          "unverified",
+          "I did not approve credit or own sales targets.",
+          "Have you previously collaborated with global teams to align local credit limits, and if so, what was your exact workflow?"
+        ],
+        [
+          "transferable",
+          "At North Quay Custody I managed pension mandates, coordinated onboarding and escalated settlement breaks.",
+          "How would you approach building an account plan and estimating wallet share for a multinational subsidiary based on your past experience coordinating complex mandates?"
+        ]
+      ],
+      "job": "Global Subsidiaries Client Manager"
+    },
+    {
+      "n": 2,
+      "phase": "done",
+      "stages": [
+        [
+          "unverified",
+          "I did not approve credit or own sales targets.",
+          "How would you approach originating new mandates with financial institutions given your background in custody operations?"
+        ],
+        [
+          "transferable",
+          "At North Quay Custody I managed pension mandates, coordinated onboarding and escalated settlement breaks.",
+          "How would you evaluate counterparty risk against incremental revenue when negotiating a complex institutional mandate?"
+        ]
+      ],
+      "job": "Relationship Management"
+    },
+    {
+      "n": 3,
+      "phase": "done",
+      "stages": [
+        [
+          "unverified",
+          "I have never managed service incidents.",
+          "Have you ever managed operational incidents or SLA breaches during mandate migrations, and if so, what was your role?"
+        ],
+        [
+          "transferable",
+          "I left ongoing implementation to an operations team.",
+          "How have you historically collaborated with operations teams during the handoff phase after originating an institutional mandate?"
+        ]
+      ],
+      "job": "Client Service"
+    },
+    {
+      "n": 4,
+      "phase": "done",
+      "stages": [
+        [
+          "unverified",
+          "",
+          "Have you ever managed complex client onboarding processes or handled SLA breaches during migrations, and if so, what was the specific situation?"
+        ],
+        [
+          "transferable",
+          "My only client contact was presenting salinity data to local volunteers.",
+          "How would you approach communicating a sensitive settlement risk to an institutional client without offering an unapproved remedy?"
+        ]
+      ],
+      "job": "Client Service"
+    },
+    {
+      "n": 5,
+      "phase": "done",
+      "stages": [
+        [
+          "transferable",
+          "I mapped oyster beds and designed a tidal gate pilot at a wetland reserve.",
+          "How would you approach restoring tidal exchange in a degraded estuary based on your wetland pilot experience?"
+        ],
+        [
+          "unverified",
+          "My only client contact was presenting salinity data to local volunteers.",
+          "Have you ever negotiated operational terms for infrastructure like tidal gates with resistant community groups?"
+        ],
+        [
+          "direct",
+          "I mapped oyster beds and designed a tidal gate pilot at a wetland reserve.",
+          "What steps did you take when designing the oyster monitoring programme for your previous mapping project?"
+        ]
+      ],
+      "job": "Coastal Habitat Lead"
+    },
+    {
+      "n": 6,
+      "phase": "done",
+      "stages": [
+        [
+          "direct",
+          "At North Quay Custody I managed pension mandates, coordinated onboarding and escalated settlement breaks.",
+          "在North Quay Custody处理养老金委托入驻和SLA违约时，具体发生了什么？"
+        ],
+        [
+          "direct",
+          "My last project was Project Cedar: I introduced a dual-clock SLA tracker for a delayed mandate migration.",
+          "在项目Cedar中引入双时钟SLA追踪器时，是如何协调事件升级并传达结算风险的？"
+        ],
+        [
+          "transferable",
+          "I audited mutual fund controls.",
+          "你如何将过往审计mutual fund controls的经验应用到当前的托管客户端到端控制中？"
+        ]
+      ],
+      "job": "客户服务副总裁",
+      "upgrade": 101,
+      "audio": [
+        49,
+        44
+      ],
+      "pcm": 124,
+      "questions": [
+        "你好。我们来聊聊你在North Quay Custody的经历。当时你是如何管理养老金委托并协调客户入驻的？如果遇到了SLA违约，具体是怎么处理的呢？",
+        "理解协调不同团队的重要性。你能分享一个具体的SLA违约案例吗？在处理过程中，你具体采取了哪些行动来协调解决问题的？"
+      ],
+      "frames": 260,
+      "setup": true,
+      "resume": true,
+      "timeout": true,
+      "close": 1000,
+      "scores": [
+        [
+          "assessed",
+          "stage-1",
+          1
+        ],
+        [
+          "assessed",
+          "stage-2",
+          1
+        ],
+        [
+          "not-assessed",
+          null,
+          0
+        ]
+      ]
+    }
+  ],
+  "readme": "Each case n is [job index, CV index]. Case 6 uses Chinese. Stage tuples are [fit hypothesis, CV excerpt, proposed question]. Audio counts are received chunks per completed turn. A WebSocket upgrade alone is not a conversation. A completed phase is an end of the diagnostic, not a pass. Scores store status, source ID and count of matching quotes. All replies are fictional.",
+  "loopback": {
+    "n": 0,
+    "phase": "done",
+    "stages": [
+      [
+        "direct",
+        "At North Quay Custody I managed pension mandates, coordinated onboarding and escalated settlement breaks.",
+        "Walk me through how you handled onboarding and SLA breaches during mandate migrations at North Quay Custody, specifically referencing Project Cedar."
+      ],
+      [
+        "direct",
+        "At North Quay Custody I managed pension mandates, coordinated onboarding and escalated settlement breaks.",
+        "Can you describe a specific instance where you coordinated an incident escalation for settlement breaks, detailing how you communicated the risk to stakeholders?"
+      ]
+    ],
+    "job": "Institutional Client Service Management",
+    "upgrade": 101,
+    "audio": [
+      47
+    ],
+    "pcm": 47,
+    "questions": [
+      "Welcome to the interview. To get started, walk me through how you handled onboarding and SLA breaches during mandate migrations at North Quay Custody, specifically referencing Project Cedar."
+    ],
+    "frames": 103,
+    "setup": true,
+    "resume": true,
+    "sent": 272,
+    "inputTranscribed": true,
+    "timeout": true
+  },
+  "scriptedReplies": [
+    [
+      "We worked together and resolved the delay.",
+      "I designed two clocks for internal processing and client notification. My manager approved the plan. I compared the incident log against the prior month."
+    ],
+    [
+      "我们协调了不同团队解决问题。",
+      "我提出双时钟方案，但审批在主管。我核对每一笔异常后才通知客户。"
+    ]
+  ]
+}
