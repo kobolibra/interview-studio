@@ -130,7 +130,9 @@ test('locked mic, paused session reload and individual question replay', async (
   await page.getByText('Save & leave').click();
   await page.reload();
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
-  await page.getByRole('button', { name: 'Resume', exact: true }).click();
+  await page
+    .getByRole('button', { name: /Synthetic.*Manager.*Resume session/ })
+    .click();
   await page.getByRole('button', { name: 'Use offline text' }).click();
   await expect(page.getByLabel('Your response')).toHaveValue(
     'Unsent draft saved locally',
@@ -144,9 +146,8 @@ test('locked mic, paused session reload and individual question replay', async (
   await expect(page.getByText(/Tell me about an experience/)).toBeVisible();
   await page.getByText('End & review').click();
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
-  await expect(
-    page.getByRole('button', { name: 'Practise without an AI plan' }),
-  ).toBeVisible();
+  await expect(page.locator('.roleEditor [name=company]')).toHaveValue('');
+  await expect(page.locator('.setup')).toHaveCount(0);
   await expect(page.getByText('Saved session')).toHaveCount(0);
 });
 test('backup conflicts roll back earlier writes and deletion respects unrelated storage', async ({
@@ -226,10 +227,8 @@ test('same industry, distinct job function and selected résumé evidence', asyn
     .click();
   await page.getByLabel('Company').fill('Fixture Bank');
   await page.getByLabel('Role').fill('Client Service Executive');
-  await page.getByText(/Domain and job function/).click();
-  await page
-    .getByLabel('Business domain')
-    .selectOption('Securities services & custody');
+  await expect(page.getByLabel('Business domain')).toHaveCount(0);
+  await expect(page.getByLabel('Job function')).toHaveCount(0);
   await page
     .getByLabel('Original job description')
     .fill('Own client escalation and service delivery.');
@@ -329,15 +328,14 @@ test('one role editor keeps historical snapshots and invalidates stale evidence'
   await click('Set up interview');
   await click('Practise without an AI plan');
   await click('Save & leave');
+  await click(/^Opportunities/);
   await click('Edit materials');
   await page
     .locator('[name=jd]')
     .fill('Own onboarding.\nLead implementations.');
   await page.locator('[name=resume]').fill('Led change.');
   await click('Continue to setup');
-  await expect(
-    page.locator('.setup select').first().locator('option'),
-  ).toHaveCount(1);
+  await expect(page.locator('.setupRole')).toContainText('Custody lead');
   await click(/^Opportunities/);
   await expect(page.getByRole('checkbox').first()).toBeChecked();
   await expect(page.getByLabel('Verified résumé line')).toHaveValue('');

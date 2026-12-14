@@ -79,9 +79,8 @@ for (const zh of [false, true])
         .getByLabel(t('Role', '岗位'), { exact: true })
         .fill('Institutional Client Service VP');
       await page.getByLabel(t('Original job description', 'JD 原文')).fill(jd);
-      await page
-        .getByLabel(zh ? '简历 · 选填' : 'Resume · Optional')
-        .fill(resume);
+      // Cover both entry points for the résumé.
+      if (!zh) await page.getByLabel('Resume · Optional').fill(resume);
       await button(t('Continue to setup', '继续设置面试')).click();
       const round = page.getByLabel(t('Interview round', '面试轮次'));
       await expect(round.locator('option:checked')).toHaveText(
@@ -91,7 +90,7 @@ for (const zh of [false, true])
       await button(t('Edit materials', '编辑材料')).click();
       await expect(
         page.getByLabel(zh ? '简历 · 选填' : 'Resume · Optional'),
-      ).toHaveValue(resume);
+      ).toHaveValue(zh ? '' : resume);
       await button(t('Continue to setup', '继续设置面试')).click();
       await expect(page.locator('select[name=round]')).toHaveValue('Recruiter');
       const prepare = button(
@@ -112,6 +111,7 @@ for (const zh of [false, true])
       expect(calls).toBe(0);
       await prepare.click();
       const d = page.getByRole('dialog');
+      if (zh) await d.getByLabel(/简历全文/).fill(resume);
       await d.getByRole('checkbox').check();
       await button(t('Generate interview', '生成面试方案')).click();
       await expect(page.locator('.readyBrief')).toContainText('Client Service');
@@ -121,7 +121,58 @@ for (const zh of [false, true])
       await snap('ready');
       if (!zh) await check();
       expect(calls).toBe(1);
+      await button(t('Studio', '训练室')).click();
+      await expect(page.locator('.roleEditor [name=role]')).toHaveValue('');
+      await expect(page.locator('.roleEditor [name=resume]')).toHaveValue('');
+      await expect(page.locator('.setup')).toHaveCount(0);
+      await expect(page.locator('.continueRow')).toContainText(
+        t('Résumé in plan', '方案已使用简历'),
+      );
+      await expect(page.locator('.continueRow')).toContainText(
+        t('AI plan ready', 'AI 方案已就绪'),
+      );
+      await snap('return');
+      if (!zh) await check();
+      await page.locator('.continueRow').click();
+      await expect(page.locator('.readyBrief')).toContainText(
+        t('Résumé in plan', '方案已使用简历'),
+      );
       await page.getByText(t('Save & leave', '保存并离开')).click();
+      await expect(page.locator('.roleEditor [name=company]')).toHaveValue('');
+      await page.reload();
+      await expect(page.locator('.coverActions')).toContainText(
+        t('Resume session', '继续训练'),
+      );
+      await expect(page.locator('.launchLists')).toContainText(
+        t('Résumé attached', '已附简历'),
+      );
+      await button(t('Resume session', '继续训练')).click();
+      await expect(page.locator('.readyBrief')).toContainText('Client Service');
+      await page
+        .getByRole('button', {
+          name: new RegExp(t('^Opportunities', '^目标岗位')),
+        })
+        .first()
+        .click();
+      await expect(page.locator('.facts')).toContainText(String(resume.length));
+      await expect(page.locator('.sessionLine')).toContainText(
+        t('Résumé in plan', '方案已使用简历'),
+      );
+      await expect(
+        page.locator('select[name=domain],select[name=jobFunction]'),
+      ).toHaveCount(0);
+      await expect(
+        page.getByText(
+          /Not attached|未附简历|Business domain|业务领域|Job function|岗位职能/,
+        ),
+      ).toHaveCount(0);
+      await button(t('New interview', '另开一场')).click();
+      await expect(page.locator('.fileBrief')).toContainText(resume);
+      await button(t('Studio', '训练室')).click();
+      await page
+        .getByLabel(t('Use a saved role', '使用已有岗位'))
+        .selectOption({ index: 1 });
+      await expect(page.locator('.readyBrief')).toContainText('Client Service');
       await page
         .getByRole('button', {
           name: new RegExp(t('^Opportunities', '^目标岗位')),
@@ -131,7 +182,7 @@ for (const zh of [false, true])
       await expect(page.locator('.briefResult')).toContainText(
         'Client Service',
       );
-      await page.locator('.briefResult button').click();
+      await button(t('Resume session', '继续训练')).click();
       await expect(page.locator('.readyBrief')).toContainText('Client Service');
       expect(calls).toBe(1);
     },

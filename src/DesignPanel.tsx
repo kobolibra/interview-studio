@@ -68,9 +68,13 @@ export function DesignPanel({
           <p>{i.prepared.design.mission}</p>
           <small>
             {t('Authorized copy', '本场授权副本')} · JD{' '}
-            {i.prepared.documents.jd.length} · {t('Résumé', '简历')}{' '}
-            {i.prepared.documents.resume.length} · {i.language} · {i.minutes}{' '}
-            min
+            {i.prepared.documents.jd.length} ·{' '}
+            {i.prepared.documents.resume.trim()
+              ? t('Résumé in plan', '方案已使用简历') +
+                ' ' +
+                i.prepared.documents.resume.length
+              : t('JD-only plan', '仅使用 JD 的方案')}{' '}
+            · {i.language} · {i.minutes} min
           </small>
           {i.mode === 'Full Simulation' ? (
             <small>
@@ -196,6 +200,22 @@ export function DesignPanel({
             />
           </label>
         ))}
+        {docs.resume.trim() && !o.resume.trim() && (
+          <p className="notice">
+            {t(
+              'This role has no saved résumé. Once the plan is generated, this approved résumé will be available for this role on this device.',
+              '此岗位还没有简历。方案生成成功后，你在这里补充的授权简历可在本机同一岗位中复用。',
+            )}
+          </p>
+        )}
+        {docs.resume !== o.resume && o.resume.trim() && (
+          <p className="notice">
+            {t(
+              'This copy applies only to this interview. Your original résumé stays unchanged.',
+              '修改只用于这场面试，岗位原简历保持不变。',
+            )}
+          </p>
+        )}
         {focused && (
           <p>
             {t('Focus', '重点')} · {focused}

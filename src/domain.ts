@@ -17,6 +17,7 @@ export const opportunitySchema = z.object({
   role: z.string().min(1).max(200),
   jd: z.string().max(60000),
   resume: z.string().max(60000),
+  resumeCleared: z.number().nonnegative().optional(),
   jobFunction: z.string().max(120).optional(),
   domain: z.string(),
   level: z.string(),

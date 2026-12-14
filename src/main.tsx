@@ -1,8 +1,15 @@
+import { StudioEntry } from './StudioEntry';
+import {
+  currentSession,
+  roleMaterials,
+  sessionLabel,
+  resumeLabel,
+} from './journey';
 import { DesignPanel, DesignReport, sharing } from './DesignPanel';
 import { planRequirements } from './blueprint';
 import { Launch, Dossier, MaterialBrief, Steps } from './Launch';
 import { ResponseNotes } from './PracticeDesk';
-import { profiles, profile, general, evidenceTopic } from './profiles';
+import { profile, general, evidenceTopic } from './profiles';
 import { VoiceReport } from './VoiceReport';
 import { ReviewGuide, Preparation } from './ReviewGuide';
 import { adaptiveTarget, nextQuestion, reviewSignals } from './director';
@@ -45,7 +52,6 @@ import {
 } from './db';
 import {
   uid,
-  domains,
   extractRequirements,
   starterQuestion,
   appendTurn,
@@ -68,11 +74,12 @@ const nav = [
   ['Knowledge', Library],
 ] as const;
 function App() {
+  const leaveReady = useRef(false);
   const [editor, setEditor] = useState<Opportunity | 'new' | null>(null),
     dirty = useRef(false),
     [planning, setPlanning] = useState<Interview | null>(null),
     [page, setPage] = useState('Overview'),
-    [ops, setOps] = useState<Opportunity[]>([]),
+    [rawOps, setOps] = useState<Opportunity[]>([]),
     [stories, setStories] = useState<Story[]>([]),
     [sessions, setSessions] = useState<Interview[]>([]),
     [selected, setSelected] = useState<string>(''),
@@ -91,12 +98,24 @@ function App() {
   }, [zh]);
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [page, editor, ops.length, active?.id, report?.id]);
+  }, [page, editor, rawOps.length, active?.id, report?.id]);
   const t = (en: string, cn: string) => (zh ? cn : en);
   const refresh = async () => {
-    setOps(await db.opportunities.orderBy('created').reverse().toArray());
-    setStories(await db.stories.orderBy('updated').reverse().toArray());
-    setSessions(await db.sessions.orderBy('created').reverse().toArray());
+    const [roles, stories, history] = await db.transaction(
+      'r',
+      db.opportunities,
+      db.stories,
+      db.sessions,
+      () =>
+        Promise.all([
+          db.opportunities.orderBy('created').reverse().toArray(),
+          db.stories.orderBy('updated').reverse().toArray(),
+          db.sessions.orderBy('created').reverse().toArray(),
+        ]),
+    );
+    setOps(roles);
+    setStories(stories);
+    setSessions(history);
   };
   useEffect(() => {
     refresh().catch(() =>
@@ -109,7 +128,15 @@ function App() {
       .toLowerCase()
       .includes(filter.trim().toLowerCase()),
   );
-  const op = ops.find((o) => o.id === selected) || ops[0];
+  const ops = React.useMemo(
+    () => rawOps.map((o) => roleMaterials(o, sessions)),
+    [rawOps, sessions],
+  );
+  const pending = currentSession(ops, sessions);
+  const op =
+    ops.find((o) => o.id === selected) ??
+    ops.find((o) => o.id === pending?.opportunityId) ??
+    ops[0];
   function applyRole(o: Opportunity) {
     setOps((prev) =>
       prev.some((x) => x.id === o.id)
@@ -239,32 +266,45 @@ function App() {
     setNotice('');
   };
   const go = (p: string) => {
-    if (page === 'Studio' && editing && p === 'Studio') return;
-    if (!discard()) return;
-    dirty.current = false;
-    setEditor(null);
-    if (active && page === 'Studio' && p !== 'Studio') {
+    if (active && !leaveReady.current) {
       setNotice(
-        t(
-          'Pause or end your current session before leaving Studio.',
-          '请先暂停或结束当前训练。',
-        ),
+        t('Pause your current interview before leaving.', '请先暂停当前面试。'),
       );
       return;
     }
+    if (page === 'Studio' && editing && editor === 'new' && p === 'Studio')
+      return;
+    if (!discard()) return;
+    dirty.current = false;
+    setActive(null);
+    setPlanning(null);
+    setEditor(p === 'Studio' ? 'new' : null);
+    if (p === 'Studio') origin.current = 'Overview';
     setPage(p);
     setReport(null);
     setNotice('');
   };
+  const setupRole = (o: Opportunity) => {
+    if (!discard()) return;
+    dirty.current = false;
+    setSelected(o.id);
+    setPage('Studio');
+    setEditor(null);
+    setNotice('');
+  };
   const openSession = (s?: Interview) => {
-    if (s) setSelected(s.opportunityId);
-    if (s?.status === 'ended') {
-      go('Performance');
-      setReport(s);
-    } else {
+    if (!s) {
       go('Studio');
-      if (s) setActive(s);
+      return;
     }
+    if (!discard()) return;
+    dirty.current = false;
+    setEditor(null);
+    setNotice('');
+    setSelected(s.opportunityId);
+    setPage(s.status === 'ended' ? 'Performance' : 'Studio');
+    setReport(s.status === 'ended' ? s : null);
+    setActive(s.status === 'ended' ? null : s);
   };
   return (
     <div className="app">
@@ -421,7 +461,7 @@ function App() {
               }}
               open={openSession}
               add={() => beginRole()}
-              start={() => go('Studio')}
+              start={() => (op ? setupRole(op) : go('Studio'))}
             />
           )}
           {page === 'Opportunities' && (
@@ -472,7 +512,7 @@ function App() {
                       t={t}
                       sessions={sessions}
                       open={openSession}
-                      start={() => go('Studio')}
+                      start={() => (op ? setupRole(op) : go('Studio'))}
                     />
                   )}
                   {op && (
@@ -556,61 +596,39 @@ function App() {
                         />
                       </section>
                       <aside className="contextpanel">
-                        <label>
-                          {zh ? '业务领域' : 'Business domain'}
-                          <select
-                            value={op.domain}
-                            onChange={(e) =>
-                              void saveOp({ ...op, domain: e.target.value })
-                            }
-                          >
-                            {Object.keys(domains).map((d) => (
-                              <option key={d}>{d}</option>
-                            ))}
-                          </select>
-                        </label>
-                        <label>
-                          {zh ? '岗位职能' : 'Job function'}
-                          <select
-                            value={op.jobFunction ?? ''}
-                            onChange={(e) =>
-                              void saveOp({
-                                ...op,
-                                jobFunction: e.target.value || undefined,
-                              })
-                            }
-                          >
-                            <option value="">
-                              Auto ·{' '}
-                              {profile({
-                                ...op,
-                                jobFunction: undefined,
-                              })?.[0] ?? general}
-                            </option>
-                            {profiles.map((p) => (
-                              <option key={p[0]}>{p[0]}</option>
-                            ))}
-                            <option>{general}</option>
-                          </select>
-                        </label>
-                        <Preparation op={op} stories={stories} zh={zh} />
-                        <h3>{t('Preparation lens', '准备视角')}</h3>
-                        <p>
-                          {t('Domain pack', '领域包')} v
-                          {domains[op.domain]?.version}
-                        </p>
-                        {domains[op.domain]?.competencies.map((c) => (
-                          <div className="competency" key={c}>
-                            {c}
-                            <span>{t('Not assessed', '未评估')}</span>
-                          </div>
-                        ))}
+                        <h3>{t('Optional preparation', '选做准备')}</h3>
                         <p className="muted">
                           {t(
-                            'Suggested domain competencies are not inferred employer requirements.',
-                            '领域能力是训练建议，不代表雇主要求。',
+                            'Link stories to individual requirements for focused practice. You can start a full interview without this step.',
+                            '可为具体要求关联经历，便于专项练习。直接开始整场面试无需完成此项。',
                           )}
                         </p>
+                        <Preparation op={op} stories={stories} zh={zh} />
+                        {(op.jobFunction ||
+                          op.domain !== 'General professional') && (
+                          <p className="muted">
+                            {t(
+                              'Previous local practice settings',
+                              '原本地练习设置',
+                            )}{' '}
+                            ·{' '}
+                            {[op.domain, op.jobFunction]
+                              .filter(Boolean)
+                              .join(' · ')}{' '}
+                            <button
+                              className="textbutton"
+                              onClick={() =>
+                                saveOp({
+                                  ...op,
+                                  domain: 'General professional',
+                                  jobFunction: undefined,
+                                })
+                              }
+                            >
+                              {t('Use automatic matching', '恢复自动匹配')}
+                            </button>
+                          </p>
+                        )}
                         <button
                           className="danger textbutton"
                           onClick={async () => {
@@ -646,7 +664,9 @@ function App() {
                     : editing
                       ? editor && editor !== 'new'
                         ? t('Edit materials', '编辑材料')
-                        : t('Prepare your interview', '准备面试')
+                        : ops.length
+                          ? t('Interview Studio', '训练室')
+                          : t('Prepare your interview', '准备面试')
                       : t('Interview setup', '面试设置')
                 }
                 description={
@@ -655,23 +675,42 @@ function App() {
                         'Your session is saved on this device.',
                         '本场训练保存在当前设备。',
                       )
-                    : editing
+                    : editor === 'new' && ops.length
                       ? t(
-                          'Start with the job description. You can also import PDF, DOCX or TXT files.',
-                          '先填写职位描述。支持导入 PDF、DOCX 或 TXT 文件。',
+                          'Start a new role below or return to a saved interview.',
+                          '下方可直接填写新岗位，也可以继续已保存的面试。',
                         )
-                      : guest
+                      : editing
                         ? t(
-                            'Choose how to practise in text on this device.',
-                            '设置本机文字练习。',
+                            'Start with the job description. You can also import PDF, DOCX or TXT files.',
+                            '先填写职位描述。支持导入 PDF、DOCX 或 TXT 文件。',
                           )
-                        : t(
-                            'Choose a format, then review what you share.',
-                            '选择面试形式，核对发送材料。',
-                          )
+                        : guest
+                          ? t(
+                              'Choose how to practise in text on this device.',
+                              '设置本机文字练习。',
+                            )
+                          : t(
+                              'Choose a format, then review what you share.',
+                              '选择面试形式，核对发送材料。',
+                            )
                 }
               />
-              <Steps step={active ? 2 : editing ? 0 : 1} t={t} />
+              {editor === 'new' && (
+                <StudioEntry
+                  roles={ops}
+                  sessions={sessions}
+                  pending={pending}
+                  t={t}
+                  open={openSession}
+                  setup={setupRole}
+                />
+              )}
+              <Steps
+                fresh={editor === 'new' && !!ops.length}
+                step={active ? 2 : editing ? 0 : 1}
+                t={t}
+              />
               {planning && (
                 <DesignPanel
                   key={planning.id}
@@ -692,11 +731,15 @@ function App() {
                 <SessionPanel
                   key={active.id}
                   zh={zh}
+                  leaveReady={leaveReady}
                   interview={active}
                   update={updateInterview}
                   close={() => {
                     setActive(null);
-                    refresh();
+                    setEditor('new');
+                    origin.current = 'Overview';
+                    setNotice('');
+                    void refresh();
                   }}
                   review={(i) => {
                     setActive(null);
@@ -708,6 +751,7 @@ function App() {
                 <>
                   {editing && (
                     <RoleEditor
+                      key={editor === 'new' ? 'new' : editor?.id}
                       zh={zh}
                       initial={
                         editor === 'new' ? undefined : (editor ?? undefined)
@@ -731,40 +775,15 @@ function App() {
                       }}
                     />
                   )}
-                  {op && (
+                  {op && editor !== 'new' && (
                     <div hidden={editing}>
                       <Setup
                         key={op.id}
                         edit={() => beginRole(op)}
-                        add={() => beginRole()}
                         t={t}
-                        ops={ops}
-                        selected={op?.id || ''}
-                        select={setSelected}
+                        application={op}
                         start={start}
                       />
-                      {sessions
-                        .filter(
-                          (s) =>
-                            s.status !== 'ended' && s.opportunityId === op?.id,
-                        )
-                        .map((s) => (
-                          <div className="resume" key={s.id}>
-                            <div>
-                              <strong>
-                                {t('Saved session', '已保存训练')} ·{' '}
-                                {s.snapshot.opportunity.role}
-                              </strong>
-                              <small>
-                                {new Date(s.created).toLocaleString()} ·{' '}
-                                {s.turns.length} turns
-                              </small>
-                            </div>
-                            <button onClick={() => setActive(s)}>
-                              {t('Resume', '恢复')}
-                            </button>
-                          </div>
-                        ))}
                     </div>
                   )}
                 </>
@@ -847,9 +866,7 @@ function App() {
                         </strong>
                         <small>
                           {new Date(s.created).toLocaleString()} · {s.mode} ·{' '}
-                          {s.status === 'ended'
-                            ? t('Completed', '已完成')
-                            : t('Resume session', '继续训练')}
+                          {sessionLabel(s, t)} · {resumeLabel(s, t)}
                         </small>
                       </div>
                       <span className="tag">
@@ -1248,8 +1265,7 @@ function RoleEditor({
   cancel: () => void;
   changed: () => void;
 }) {
-  const [roleTitle, setRoleTitle] = useState(initial?.role ?? ''),
-    [busy, setBusy] = useState(false),
+  const [busy, setBusy] = useState(false),
     [reading, setReading] = useState(0);
   const t = (a: string, b: string) => (zh ? b : a);
   const others = prior.filter((o) => o.resume && o.id !== initial?.id);
@@ -1308,8 +1324,13 @@ function RoleEditor({
             role: value('role').trim(),
             jd,
             resume,
-            jobFunction: value('jobFunction') || undefined,
-            domain: value('domain'),
+            resumeCleared: resume.trim()
+              ? undefined
+              : initial?.resume.trim()
+                ? Date.now()
+                : initial?.resumeCleared,
+            jobFunction: initial?.jobFunction,
+            domain: initial?.domain ?? 'General professional',
             level: value('level'),
             created: initial?.created ?? Date.now(),
             requirements,
@@ -1329,7 +1350,7 @@ function RoleEditor({
             required
             maxLength={200}
             placeholder={t('Company name', '公司名称')}
-            autoFocus
+            autoFocus={!prior.length}
           />
         </label>
         <label>
@@ -1337,7 +1358,6 @@ function RoleEditor({
           <input
             name="role"
             defaultValue={initial?.role}
-            onChange={(e) => setRoleTitle(e.target.value)}
             required
             maxLength={200}
             placeholder={t('Job title', '职位名称')}
@@ -1392,86 +1412,48 @@ function RoleEditor({
             />
           </label>
           {others.length > 0 && (
-            <label>
-              {t('Copy a résumé snapshot', '复用投递版本')}
-              <select
-                defaultValue=""
-                onChange={(e) => {
-                  const entry = prior.find((x) => x.id === e.target.value);
-                  const target = e.target.form?.elements.namedItem(
-                    'resume',
-                  ) as HTMLTextAreaElement;
-                  if (
-                    entry &&
-                    target &&
-                    (!target.value ||
-                      confirm(
-                        t(
-                          'Replace this draft with the selected résumé?',
-                          '用选择的简历替换当前内容？',
-                        ),
-                      ))
-                  ) {
-                    target.value = entry.resume;
-                    target.setCustomValidity('');
-                    changed();
-                  }
-                  e.target.value = '';
-                }}
-              >
-                <option value="">
-                  {t('Choose a saved role', '选择已保存的岗位')}
-                </option>
-                {others.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.role} · {x.company} ·{' '}
-                    {new Date(x.created).toLocaleString()}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <details className="reuseCV">
+              <summary>{t('Reuse a saved résumé', '复用已保存的简历')}</summary>
+              <label>
+                {t('Copy résumé from', '简历来源')}
+                <select
+                  defaultValue=""
+                  onChange={(e) => {
+                    const entry = prior.find((x) => x.id === e.target.value);
+                    const target = e.target.form?.elements.namedItem(
+                      'resume',
+                    ) as HTMLTextAreaElement;
+                    if (
+                      entry &&
+                      target &&
+                      (!target.value ||
+                        confirm(
+                          t(
+                            'Replace this draft with the selected résumé?',
+                            '用选择的简历替换当前内容？',
+                          ),
+                        ))
+                    ) {
+                      target.value = entry.resume;
+                      target.setCustomValidity('');
+                      changed();
+                    }
+                    e.target.value = '';
+                  }}
+                >
+                  <option value="">{t('Choose a résumé…', '选择简历…')}</option>
+                  {others.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.role} · {x.company} ·{' '}
+                      {new Date(x.created).toLocaleString()}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </details>
           )}
         </div>
       </div>
-      <details>
-        <summary>
-          {t('Domain and job function · Optional', '业务领域与岗位职能 · 选填')}
-        </summary>
-        <div className="formgrid">
-          <label>
-            {t('Business domain', '业务领域')}
-            <select
-              name="domain"
-              defaultValue={initial?.domain ?? 'General professional'}
-            >
-              {Object.keys(domains).map((x) => (
-                <option key={x} value={x}>
-                  {x === 'General professional'
-                    ? t('General professional', '通用')
-                    : x}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {t('Job function', '岗位职能')}
-            <select name="jobFunction" defaultValue={initial?.jobFunction}>
-              <option value="">
-                Auto ·{' '}
-                {profiles.find((p) => p[1].test(roleTitle))?.[0] ??
-                  t(
-                    'From job title and confirmed requirements',
-                    '按职位及已确认 JD 建议',
-                  )}
-              </option>
-              {profiles.map((p) => (
-                <option key={p[0]}>{p[0]}</option>
-              ))}
-              <option>{general}</option>
-            </select>
-          </label>
-        </div>
-      </details>
       {initial && (
         <p className="muted">
           {t(
@@ -1628,23 +1610,17 @@ function Research({
 }
 function Setup({
   edit,
-  add,
   t,
-  ops,
-  selected,
-  select,
+  application,
   start,
 }: {
   edit: () => void;
-  add: () => void;
-  ops: Opportunity[];
-  selected: string;
-  select: (id: string) => void;
+  application: Opportunity;
   t: (a: string, b: string) => string;
   start: (config: any, design: boolean) => void;
 }) {
   const gateway = useGateway();
-  const application = ops.find((o) => o.id === selected) ?? ops[0];
+
   const [focus, setFocus] = useState('');
   const choices = application.requirements
     .filter(
@@ -1682,22 +1658,13 @@ function Setup({
           );
         }}
       >
-        <label>
-          {t('Role', '目标岗位')}
-          <select value={selected} onChange={(e) => select(e.target.value)}>
-            {ops.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.company} · {o.role}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="editLinks">
+        <div className="setupRole">
+          <div>
+            <small>{application.company}</small>
+            <h2>{application.role}</h2>
+          </div>
           <button type="button" onClick={edit}>
             {t('Edit materials', '编辑材料')}
-          </button>
-          <button type="button" onClick={add}>
-            + {t('New role', '新建岗位')}
           </button>
         </div>
         <label>
@@ -1862,12 +1829,14 @@ function Setup({
   );
 }
 function SessionPanel({
+  leaveReady,
   zh,
   interview,
   update,
   close,
   review,
 }: {
+  leaveReady: React.MutableRefObject<boolean>;
   interview: Interview;
   zh: boolean;
   update: (i: Interview) => Promise<void>;
@@ -1892,6 +1861,12 @@ function SessionPanel({
   const elapsedRef = useRef(interview.elapsedSeconds || 0),
     stateRef = useRef<LiveState>('paused');
   stateRef.current = liveState;
+  useEffect(() => {
+    leaveReady.current = liveState === 'paused' || liveState === 'error';
+    return () => {
+      leaveReady.current = false;
+    };
+  }, [liveState, leaveReady]);
   const live = useRef<LiveInterview | null>(null),
     cur = useRef(interview);
   const draftTimer = useRef<ReturnType<typeof setTimeout> | undefined>(

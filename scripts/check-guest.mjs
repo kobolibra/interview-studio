@@ -52,6 +52,25 @@ try {
     await answer.fill(draft);
     await button('Pause').click();
     await button('Save & leave').click();
+    const blank = async () => {
+      for (const name of ['company', 'role', 'jd', 'resume'])
+        assert.equal(
+          await page.locator('.roleEditor [name=' + name + ']').inputValue(),
+          '',
+        );
+      assert.equal(
+        await page
+          .locator('.setup,select[name=domain],select[name=jobFunction]')
+          .count(),
+        0,
+      );
+    };
+    await blank();
+    assert.match(
+      await page.locator('.continueRow').innerText(),
+      /Résumé saved/,
+    );
+    await snap('studio');
     await page.reload();
     await button('Resume session').click();
     assert.equal(await answer.inputValue(), draft);
@@ -79,6 +98,35 @@ try {
     assert((await page.locator('.retryCompare').innerText()).includes(draft));
     await page.locator('.retryCompare').scrollIntoViewIfNeeded();
     await snap('comparison');
+    await button('Studio').click();
+    await blank();
+    await page.getByLabel('Use a saved role').selectOption({ index: 1 });
+    assert.match(
+      await page.locator('.fileBrief').textContent(),
+      /reconciled portfolio records/,
+    );
+    await button('Studio').click();
+    await blank();
+    await page.locator('[name=company]').fill('Another institution');
+    await page.locator('[name=role]').fill('Payments Lead');
+    await page.locator('[name=jd]').fill('Manage payment exceptions.');
+    await button('Continue to setup').click();
+    assert.doesNotMatch(
+      await page.locator('.fileBrief').textContent(),
+      /reconciled portfolio records/,
+    );
+    await page.getByRole('button', { name: /^Opportunities/ }).click();
+    await page
+      .locator('.tabs button')
+      .filter({ hasText: 'Example Funds' })
+      .click();
+    assert.match(await page.locator('.sessionLine').innerText(), /Completed/);
+    await button('Review session').click();
+    await page.locator('.retryCompare').waitFor();
+    console.log(
+      width,
+      'clean Studio re-entry, role reuse, second role isolation, original report verified',
+    );
     assert.deepEqual(errors, []);
     console.log(
       width,

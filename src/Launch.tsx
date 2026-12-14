@@ -1,3 +1,4 @@
+import { journey, sessionLabel, resumeLabel } from './journey';
 import {
   ArrowRight,
   AudioLines,
@@ -59,11 +60,19 @@ function Wave() {
     </svg>
   );
 }
-export function Steps({ t, step }: { t: Words; step: number }) {
+export function Steps({
+  t,
+  step,
+  fresh = false,
+}: {
+  t: Words;
+  step: number;
+  fresh?: boolean;
+}) {
   return (
     <ol className="flowSteps">
       {[
-        t('Materials', '材料'),
+        fresh ? t('New role', '新岗位') : t('Materials', '材料'),
         t('Setup', '设置'),
         t('Interview', '模拟面试'),
         t('Review', '复盘'),
@@ -101,6 +110,8 @@ export function Launch({
   t: Words;
   zh: boolean;
 }) {
+  const current = op ? journey(op, sessions) : undefined;
+  const pending = current?.pending;
   const recent = sessions
     .filter((s) => s.status === 'ended' && s.turns.length)
     .slice(0, 4);
@@ -140,7 +151,12 @@ export function Launch({
             </p>
           )}
           <div className="coverActions">
-            {guest ? (
+            {pending ? (
+              <button className="bright" onClick={() => open(pending)}>
+                {t('Resume session', '继续训练')}
+                <ArrowRight size={17} />
+              </button>
+            ) : guest ? (
               <a className="bright" href="/auth/google">
                 <LockKeyhole size={16} />
                 {t('Sign in for AI interview', '登录开始 AI 面试')}
@@ -152,7 +168,7 @@ export function Launch({
                 <ArrowRight size={17} />
               </button>
             )}
-            {guest && (
+            {guest && !pending && (
               <button onClick={start}>{t('Local practice', '本地练习')}</button>
             )}
             {op && (
@@ -163,25 +179,22 @@ export function Launch({
             )}
           </div>
           <small>
-            {guest
-              ? t(
-                  'Local practice is text only. Guest materials stay separate after sign-in.',
-                  '本地练习仅支持文字，访客材料不会转入登录后的工作区。',
-                )
-              : t(
-                  'Files stay on this device until you approve sharing a copy.',
-                  '材料默认保存在本机，分享前可检查和编辑副本。',
-                )}
+            {pending
+              ? sessionLabel(pending, t) + ' · ' + resumeLabel(pending, t)
+              : guest
+                ? t(
+                    'Local practice is text only. Guest materials stay separate after sign-in.',
+                    '本地练习仅支持文字，访客材料不会转入登录后的工作区。',
+                  )
+                : t(
+                    'Files stay on this device until you approve sharing a copy.',
+                    '材料默认保存在本机，分享前可检查和编辑副本。',
+                  )}
           </small>
         </div>
       </section>
-      {op && sessions.some((s) => s.opportunityId === op.id) && (
-        <PracticeDesk
-          zh={zh}
-          op={op}
-          sessions={sessions.filter((s) => s.opportunityId === op.id)}
-          open={open}
-        />
+      {op && current?.latest && !pending && (
+        <PracticeDesk zh={zh} op={op} sessions={[current.latest]} open={open} />
       )}
       {!op ? (
         <section className="pathways">
@@ -291,14 +304,7 @@ export function Dossier({
   open: (i: Interview) => void;
   start: () => void;
 }) {
-  const latest = sessions.find(
-    (s) =>
-      s.opportunityId === op.id &&
-      s.prepared &&
-      (['company', 'role', 'level', 'jd', 'resume', 'domain'] as const).every(
-        (k) => op[k] === s.snapshot.opportunity[k],
-      ),
-  );
+  const { plan: latest, pending, latest: recent } = journey(op, sessions);
   const p = latest?.prepared;
   return (
     <section className="dossier">
@@ -315,12 +321,28 @@ export function Dossier({
         </div>
         <div className="roleActions">
           <button onClick={edit}>{t('Edit materials', '编辑材料')}</button>
-          <button className="primary" onClick={start}>
-            {t('Set up interview', '设置面试')}
+          <button className={recent ? '' : 'primary'} onClick={start}>
+            {pending || recent
+              ? t('New interview', '另开一场')
+              : t('Set up interview', '设置面试')}
             <ArrowRight size={16} />
           </button>
         </div>
       </div>
+      {recent && (
+        <div className="sessionLine">
+          <span>
+            <strong>{sessionLabel(recent, t)}</strong> · {recent.round} ·{' '}
+            {resumeLabel(recent, t)}
+          </span>
+          <button className="primary" onClick={() => open(recent)}>
+            {pending
+              ? t('Resume session', '继续训练')
+              : t('Review session', '查看复盘')}
+            <ArrowRight size={15} />
+          </button>
+        </div>
+      )}
       <div className="facts">
         <div>
           <small>{t('Job description', '职位描述')}</small>
@@ -333,7 +355,7 @@ export function Dossier({
           <strong>
             {op.resume.trim()
               ? op.resume.length.toLocaleString() + ' ' + t('characters', '字')
-              : t('Not attached', '未附简历')}
+              : t('JD only', '仅 JD')}
           </strong>
         </div>
         <div>
@@ -341,7 +363,7 @@ export function Dossier({
           <strong>
             {p
               ? p.design.stages.length + ' ' + t('stages', '个阶段')
-              : t('Not generated', '尚未生成')}
+              : t('No saved plan', '暂无方案')}
           </strong>
         </div>
       </div>
@@ -355,12 +377,14 @@ export function Dossier({
             {t('From the approved copy', '依据授权副本生成')} ·{' '}
             {new Date(latest.created).toLocaleString()}
           </small>
-          <button onClick={() => open(latest)}>
-            {latest.status === 'ended'
-              ? t('Review plan and evidence', '查看方案与证据')
-              : t('Resume interview', '继续面试')}
-            <ChevronRight size={15} />
-          </button>
+          {latest.id !== recent?.id && (
+            <button onClick={() => open(latest)}>
+              {latest.status === 'ended'
+                ? t('Review plan and evidence', '查看方案与证据')
+                : t('Resume interview', '继续面试')}
+              <ChevronRight size={15} />
+            </button>
+          )}
         </div>
       ) : (
         <p className="briefHint">
@@ -377,10 +401,7 @@ export function MaterialBrief({ op, t }: { op: Opportunity; t: Words }) {
   return (
     <aside className="fileBrief">
       <div className="eyebrow">{t('SOURCE MATERIALS', '本场材料')}</div>
-      <h2>{op.role}</h2>
-      <p>
-        {op.company} · {op.level}
-      </p>
+      <h2>{op.level}</h2>
       {[
         [t('Job description', '职位描述'), op.jd],
         [t('Résumé', '简历'), op.resume],
@@ -391,7 +412,7 @@ export function MaterialBrief({ op, t }: { op: Opportunity; t: Words }) {
             <small>
               {text.trim()
                 ? text.length.toLocaleString() + ' ' + t('characters', '字')
-                : t('Not attached', '未附简历')}
+                : t('JD only', '仅 JD')}
             </small>
           </summary>
           <p>
