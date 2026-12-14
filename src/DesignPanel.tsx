@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import type { Interview } from './domain';
 import { context, validatePlan, type Prepared } from './blueprint';
 
@@ -21,6 +21,8 @@ export function Sources({ p }: { p: Prepared }) {
   );
 }
 export function DesignPanel({
+  standalone = false,
+  dismiss,
   zh,
   i,
   save,
@@ -30,6 +32,8 @@ export function DesignPanel({
   save: (p: Prepared | undefined) => void;
   zh: boolean;
   enabled: boolean;
+  standalone?: boolean;
+  dismiss?: () => void;
 }) {
   const o = i.snapshot.opportunity,
     modal = useRef<HTMLDialogElement>(null);
@@ -38,6 +42,9 @@ export function DesignPanel({
     [error, fail] = useState(''),
     [agree, consent] = useState(false);
   const t = (a: string, b: string) => (zh ? b : a);
+  useEffect(() => {
+    if (standalone) modal.current?.showModal();
+  }, [standalone]);
   const focus =
     o.requirements.find((r) => r.confirmed && r.id === i.focusId)?.quote || '';
   const focused = focus && docs.jd.includes(focus) ? focus : '';
@@ -49,11 +56,40 @@ export function DesignPanel({
   );
   if (i.prepared)
     return (
-      <div className="designStrip">
+      <div className="designStrip approved">
         <strong>
           {t('Personalized interview', '定制面试')} ·{' '}
           {i.prepared.design.stages.length} {t('stages', '个阶段')}
         </strong>
+        <div className="readyBrief">
+          <h3>
+            {i.prepared.design.jobFunction} · {i.prepared.design.industry}
+          </h3>
+          <p>{i.prepared.design.mission}</p>
+          <small>
+            {t('Authorized copy', '本场授权副本')} · JD{' '}
+            {i.prepared.documents.jd.length} · {t('Résumé', '简历')}{' '}
+            {i.prepared.documents.resume.length} · {i.language} · {i.minutes}{' '}
+            min
+          </small>
+          {i.mode === 'Full Simulation' ? (
+            <small>
+              {t(
+                'Questions and evaluation criteria stay hidden until review.',
+                '正式面试结束后才显示问题设计和评价标准。',
+              )}
+            </small>
+          ) : (
+            <details>
+              <summary>{t('Preview competency focus', '查看考察重点')}</summary>
+              {i.prepared.design.stages.map((s, n) => (
+                <p key={n}>
+                  {s.competency} · {s.hypothesis}
+                </p>
+              ))}
+            </details>
+          )}
+        </div>
         <Sources p={i.prepared} />
         {!i.turns.length && (
           <button
@@ -76,32 +112,42 @@ export function DesignPanel({
     );
   if (i.turns.length) return null;
   return (
-    <div className="designStrip">
-      <div>
-        <strong>
-          {t('Design from your application', '根据投递材料设计面试')}
-        </strong>
-        <small>
-          {enabled
-            ? t(
-                'Review the complete text before sharing.',
-                '发送前可检查和编辑全文。',
-              )
-            : t(
-                'Private AI access required. Offline practice uses local rules.',
-                '需要私人 AI 权限。离线练习使用本地规则。',
-              )}
-        </small>
-      </div>
-      <button disabled={!enabled} onClick={() => modal.current?.showModal()}>
-        {t('Review materials', '检查材料')}
-      </button>
+    <div className={standalone ? 'onlyDialog' : 'designStrip'}>
+      {!standalone && (
+        <>
+          <div>
+            <strong>
+              {t('Design from your application', '根据投递材料设计面试')}
+            </strong>
+            <small>
+              {enabled
+                ? t(
+                    'Review the complete text before sharing.',
+                    '发送前可检查和编辑全文。',
+                  )
+                : t(
+                    'Private AI access required. Offline practice uses local rules.',
+                    '需要私人 AI 权限。离线练习使用本地规则。',
+                  )}
+            </small>
+          </div>
+          <button
+            disabled={!enabled}
+            onClick={() => modal.current?.showModal()}
+          >
+            {t('Review materials', '检查材料')}
+          </button>
+        </>
+      )}
       <dialog
         ref={modal}
         className="designDialog"
         onCancel={(e) => {
           if (busy) e.preventDefault();
-          else consent(false);
+          else {
+            consent(false);
+            dismiss?.();
+          }
         }}
       >
         <div className="sectionhead">
@@ -111,6 +157,7 @@ export function DesignPanel({
             onClick={() => {
               modal.current?.close();
               consent(false);
+              dismiss?.();
             }}
           >
             {t('Close', '关闭')}

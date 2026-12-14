@@ -88,8 +88,8 @@ export function EvidenceLink({
           )}
           <small>
             {zh
-              ? '仅使用主题，简历原句保留在本地。'
-              : 'Only the topic is used. The original line stays local.'}
+              ? '普通练习只用主题。定制面试另行核对并授权分享简历副本。'
+              : 'Basic practice uses the topic only. AI design asks separately for a résumé copy.'}
           </small>
         </label>
       )}

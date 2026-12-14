@@ -43,7 +43,9 @@ test('unseen role, edit consent, quota stop, private design, rehearsal and repor
   await page.getByLabel('Original job description / JD 原文').fill(jd);
   await page.getByLabel('Resume / 简历').fill(cv + ' REMOVE');
   await page.getByRole('button', { name: 'Create preparation file' }).click();
-  await page.getByRole('button', { name: 'Practice', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Set up interview', exact: true })
+    .click();
   await page.getByRole('button', { name: 'Enter session' }).click();
   await page.getByRole('button', { name: 'Review materials' }).click();
   const dialog = page.getByRole('dialog'),

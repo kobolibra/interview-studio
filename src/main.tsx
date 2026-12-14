@@ -1,6 +1,7 @@
 import { DesignPanel, DesignReport, sharing } from './DesignPanel';
 import { planRequirements } from './blueprint';
-import { PracticeDesk, ResponseNotes } from './PracticeDesk';
+import { Launch, Dossier, MaterialBrief, Steps } from './Launch';
+import { ResponseNotes } from './PracticeDesk';
 import { profiles, profile, general, evidenceTopic } from './profiles';
 import { VoiceReport } from './VoiceReport';
 import { ReviewGuide, Preparation } from './ReviewGuide';
@@ -58,6 +59,7 @@ import { LiveInterview, type LiveState } from './live';
 import { extractDocument } from './import-document';
 import { verifyAssessment, type Assessment } from './assessment';
 import './style.css';
+import './launch.css';
 const nav = [
   ['Overview', LayoutDashboard],
   ['Opportunities', BriefcaseBusiness],
@@ -66,7 +68,9 @@ const nav = [
   ['Knowledge', Library],
 ] as const;
 function App() {
-  const [page, setPage] = useState('Overview'),
+  const [quick, setQuick] = useState(false),
+    [planning, setPlanning] = useState<Interview | null>(null),
+    [page, setPage] = useState('Overview'),
     [ops, setOps] = useState<Opportunity[]>([]),
     [stories, setStories] = useState<Story[]>([]),
     [sessions, setSessions] = useState<Interview[]>([]),
@@ -98,6 +102,12 @@ function App() {
       setError('Local storage unavailable. Check browser privacy settings.'),
     );
   }, []);
+  const visibleStories = stories.filter((s) =>
+    [s.title, s.action, s.task, s.result, s.situation, s.reflection, s.source]
+      .join(' ')
+      .toLowerCase()
+      .includes(filter.trim().toLowerCase()),
+  );
   const op = ops.find((o) => o.id === selected) || ops[0];
   async function saveOp(o: Opportunity) {
     setOps((prev) =>
@@ -113,17 +123,22 @@ function App() {
         'Could not save your changes. Please export a backup and check storage.',
       );
       await refresh();
+      return false;
     }
+    return true;
   }
-  async function start(config: {
-    focusId?: string;
-    mode: string;
-    round: string;
-    pressure: string;
-    language: string;
-    feedbackLanguage: string;
-    minutes: number;
-  }) {
+  async function start(
+    config: {
+      focusId?: string;
+      mode: string;
+      round: string;
+      pressure: string;
+      language: string;
+      feedbackLanguage: string;
+      minutes: number;
+    },
+    design = false,
+  ) {
     if (!op) return;
     const i: Interview = {
       id: uid(),
@@ -153,7 +168,24 @@ function App() {
       const target = adaptiveTarget(i, sessions);
       if (target !== undefined && target >= 0) i.adaptiveIndex = target;
     }
-    await db.sessions.put(i);
+    if (design) {
+      setPlanning(i);
+      return;
+    }
+    await enter(i);
+  }
+  async function enter(i: Interview) {
+    try {
+      await db.sessions.put(i);
+    } catch {
+      setError(
+        t(
+          'Session could not be saved. Check browser storage.',
+          '无法保存训练，请检查浏览器存储。',
+        ),
+      );
+      return;
+    }
     setActive(i);
     await refresh();
   }
@@ -174,6 +206,16 @@ function App() {
     setPage(p);
     setReport(null);
     setNotice('');
+  };
+  const openSession = (s?: Interview) => {
+    if (s) setSelected(s.opportunityId);
+    if (s?.status === 'ended') {
+      go('Performance');
+      setReport(s);
+    } else {
+      go('Studio');
+      if (s) setActive(s);
+    }
   };
   return (
     <div className="app">
@@ -196,8 +238,14 @@ function App() {
         <div className="workspace">
           <span className="avatar">P</span>
           <div>
-            {t('Personal workspace', '个人工作区')}
-            <small>{t('Private · Local-first', '私人 · 本地优先')}</small>
+            {guest
+              ? t('Guest workspace', '访客工作区')
+              : t('Personal workspace', '个人工作区')}
+            <small>
+              {guest
+                ? t('Local practice', '本地练习')
+                : t('Private · Local-first', '私人 · 本地优先')}
+            </small>
           </div>
           <ShieldCheck size={16} />
         </div>
@@ -249,15 +297,42 @@ function App() {
         <header>
           <div className="breadcrumb">
             Interview <ChevronRight size={14} />
-            <span>{page}</span>
+            <span>
+              {zh
+                ? (
+                    {
+                      Overview: '总览',
+                      Opportunities: '目标岗位',
+                      Studio: '训练室',
+                      Performance: '表现复盘',
+                      Knowledge: '职业知识',
+                      Settings: '设置',
+                    } as Record<string, string>
+                  )[page]
+                : page}
+            </span>
           </div>
-          <span className="localbadge">
-            <span />
-            {t('Local workspace', '本地工作区')}
-          </span>
+          <div className="headTools">
+            <button
+              className="langSwap"
+              onClick={() => {
+                const next = zh ? 'English' : '中文';
+                localStorage.setItem('ui-language', next);
+                setLocale(next);
+              }}
+            >
+              {zh ? 'EN' : '中文'}
+            </button>
+            <span className="localbadge">
+              <span />
+              {guest
+                ? t('Guest', '访客')
+                : t('Private workspace', '个人工作区')}
+            </span>
+          </div>
         </header>
         <main>
-          {guest && (
+          {guest && page !== 'Overview' && (
             <div className="guestNotice">
               <span>
                 {t(
@@ -285,207 +360,34 @@ function App() {
             </div>
           )}
           {page === 'Overview' && (
-            <>
-              <div className="eyebrow">{t('INTERVIEW STUDIO', '面试训练')}</div>
-              <div className="pagehead">
-                <div>
-                  <h1>
-                    {ops.length
-                      ? t('Practice overview', '训练总览')
-                      : t('Preparation with purpose.', '让准备，更有方向。')}
-                  </h1>
-                  <p>
-                    {t(
-                      'Know your experience. Understand the role. Make your case.',
-                      '梳理真实经历，理解岗位要求，清晰表达你的价值。',
-                    )}
-                  </p>
-                </div>
-                <button
-                  className="primary"
-                  onClick={() => setModal('opportunity')}
-                >
-                  <Plus size={17} />
-                  {t('Add opportunity', '添加目标岗位')}
-                </button>
-              </div>
-              {op ? (
-                <PracticeDesk
-                  op={op}
-                  sessions={sessions}
-                  zh={zh}
-                  open={(s) => {
-                    if (s?.status === 'ended') {
-                      go('Performance');
-                      setReport(s);
-                    } else {
-                      go('Studio');
-                      if (s) {
-                        setSelected(s.opportunityId);
-                        setActive(s);
-                      }
-                    }
-                  }}
-                />
-              ) : (
-                <section className="hero">
-                  <div>
-                    <span className="eyebrow">INTERVIEW INTELLIGENCE</span>
-                    <h2>
-                      {t(
-                        'Your next opportunity\ndeserves a deeper conversation.',
-                        '下一次机会，\n值得更深入的对话。',
-                      )}
-                    </h2>
-                    <p>
-                      {t(
-                        'Turn a job description and your own experience into focused, evidence-led practice.',
-                        '从职位描述与个人经历出发，进行有依据、有重点的训练。',
-                      )}
-                    </p>
-                    <button
-                      className="primary"
-                      onClick={() =>
-                        ops.length ? go('Studio') : setModal('opportunity')
-                      }
-                    >
-                      {t(
-                        ops.length
-                          ? 'Enter the studio'
-                          : 'Build your first workspace',
-                        ops.length ? '进入训练室' : '建立第一个岗位档案',
-                      )}
-                      <AudioLines size={17} />
-                    </button>
-                  </div>
-                  <div className="heroart" aria-hidden="true">
-                    <div className="orbit orbit1" />
-                    <div className="orbit orbit2" />
-                    <div className="voiceglyph">
-                      {[
-                        18, 32, 52, 76, 105, 70, 48, 88, 116, 84, 55, 35, 19,
-                      ].map((h, i) => (
-                        <i key={i} style={{ height: h }} />
-                      ))}
-                    </div>
-                    <span>THINK DEEPLY. SPEAK NATURALLY.</span>
-                  </div>
-                </section>
-              )}
-              <div className="overviewgrid">
-                <section>
-                  <div className="sectionhead">
-                    <h2>{t('Your opportunities', '目标岗位')}</h2>
-                    <button
-                      className="textbutton"
-                      onClick={() => go('Opportunities')}
-                    >
-                      {t('View all', '查看全部')}
-                      <ChevronRight size={16} />
-                    </button>
-                  </div>
-                  {ops.length ? (
-                    ops.slice(0, 3).map((o) => (
-                      <button
-                        className="oprow"
-                        key={o.id}
-                        onClick={() => {
-                          setSelected(o.id);
-                          go('Opportunities');
-                        }}
-                      >
-                        <span className="companyicon">
-                          {o.company.slice(0, 1)}
-                        </span>
-                        <div>
-                          <strong>{o.role}</strong>
-                          <small>
-                            {o.company} · {o.level}
-                          </small>
-                        </div>
-                        <ChevronRight size={18} />
-                      </button>
-                    ))
-                  ) : (
-                    <Empty
-                      icon={<BriefcaseBusiness />}
-                      title={t(
-                        'A role worth preparing for',
-                        '从一个值得准备的岗位开始',
-                      )}
-                      text={t(
-                        'Add the original job description to create your first preparation file.',
-                        '添加原始职位描述，建立专属准备档案。',
-                      )}
-                      action={() => setModal('opportunity')}
-                      label={t('Add an opportunity', '添加岗位')}
-                    />
-                  )}
-                </section>
-                <section className="approach">
-                  <span className="eyebrow">THE PRACTICE LOOP</span>
-                  {[
-                    [
-                      'Understand the role',
-                      'Build a clear picture from source material.',
-                    ],
-                    [
-                      'Practice with intention',
-                      'Explore decisions, contribution and trade-offs.',
-                    ],
-                    [
-                      'Return to the evidence',
-                      'Review what you said. Rehearse what matters.',
-                    ],
-                  ].map(([a, b], i) => (
-                    <div className="step" key={a}>
-                      <span>
-                        {i === 0 ? (
-                          <FileText size={18} />
-                        ) : i === 1 ? (
-                          <AudioLines size={18} />
-                        ) : (
-                          <BookOpen size={18} />
-                        )}
-                      </span>
-                      <div>
-                        <h3>
-                          {t(
-                            a,
-                            ['理解岗位', '有意识地训练', '回到真实证据'][i],
-                          )}
-                        </h3>
-                        <p>
-                          {t(
-                            b,
-                            [
-                              '依据原始资料，建立清晰的岗位认知。',
-                              '追问决策、个人贡献与关键权衡。',
-                              '复盘原话，重练真正重要的内容。',
-                            ][i],
-                          )}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </section>
-              </div>
-              <div className="footnote">
-                <ShieldCheck size={15} />
-                {t(
-                  'No invented scores. No recording stored. Your evidence comes first.',
-                  '不编造评分，不保存录音，以你的真实证据为先。',
-                )}
-              </div>
-            </>
+            <Launch
+              ops={ops}
+              op={op}
+              sessions={sessions}
+              zh={zh}
+              t={t}
+              select={(id, details) => {
+                setSelected(id);
+                if (details) go('Opportunities');
+              }}
+              open={openSession}
+              add={() => setModal('opportunity')}
+              start={() => {
+                if (op) go('Studio');
+                else {
+                  setQuick(true);
+                  setModal('opportunity');
+                }
+              }}
+            />
           )}
           {page === 'Opportunities' && (
             <>
               <PageHead
                 title={t('Opportunities', '目标岗位')}
                 description={t(
-                  'A dedicated preparation file for every next step.',
-                  '每一个下一步，都有独立的准备档案。',
+                  'Keep the job description, submitted résumé and interview history together.',
+                  '按岗位管理职位原文、投递简历和面试记录。',
                 )}
                 action={
                   <button
@@ -525,24 +427,17 @@ function App() {
                     ))}
                   </div>
                   {op && (
+                    <Dossier
+                      op={op}
+                      t={t}
+                      sessions={sessions}
+                      open={openSession}
+                      start={() => go('Studio')}
+                    />
+                  )}
+                  {op && (
                     <div className="detailgrid">
                       <section>
-                        <div className="sectionhead">
-                          <div>
-                            <span className="eyebrow">{op.company}</span>
-                            <h2>{op.role}</h2>
-                            <p>
-                              {op.domain} · {op.level}
-                            </p>
-                          </div>
-                          <button
-                            className="primary"
-                            onClick={() => go('Studio')}
-                          >
-                            <Play size={16} />
-                            {t('Practice', '开始训练')}
-                          </button>
-                        </div>
                         <details open>
                           <summary>
                             {t('Original job description', '原始职位描述')}
@@ -605,13 +500,20 @@ function App() {
                                 op={op}
                                 id={r.id}
                                 stories={stories}
-                                save={saveOp}
+                                save={async (o) => {
+                                  await saveOp(o);
+                                }}
                                 zh={zh}
                               />
                             )}
                           </div>
                         ))}
-                        <Research op={op} save={saveOp} />
+                        <Research
+                          op={op}
+                          save={async (o) => {
+                            await saveOp(o);
+                          }}
+                        />
                       </section>
                       <aside className="contextpanel">
                         <label>
@@ -700,10 +602,34 @@ function App() {
               <PageHead
                 title={t('The studio', '训练室')}
                 description={t(
-                  'Space to think clearly. Room to speak naturally.',
-                  '清晰思考，自然表达。',
+                  active
+                    ? t(
+                        'Your session is saved on this device.',
+                        '本场训练保存在当前设备。',
+                      )
+                    : 'Choose your interview format, then review what you share.',
+                  active
+                    ? '本场训练保存在当前设备。'
+                    : '选择面试形式，核对发送材料，再开始训练。',
                 )}
               />
+              {ops.length > 0 && <Steps step={active ? 2 : 1} t={t} />}
+              {planning && (
+                <DesignPanel
+                  key={planning.id}
+                  i={planning}
+                  enabled
+                  zh={zh}
+                  standalone
+                  dismiss={() => setPlanning(null)}
+                  save={(p) => {
+                    if (p) {
+                      setPlanning(null);
+                      void enter({ ...planning, prepared: p });
+                    }
+                  }}
+                />
+              )}
               {active ? (
                 <SessionPanel
                   key={active.id}
@@ -731,12 +657,16 @@ function App() {
                     'Create an opportunity first so every session has a grounded context.',
                     '先添加岗位，让每次训练都基于真实资料。',
                   )}
-                  action={() => setModal('opportunity')}
+                  action={() => {
+                    setQuick(true);
+                    setModal('opportunity');
+                  }}
                   label={t('Add opportunity', '添加岗位')}
                 />
               ) : (
                 <>
                   <Setup
+                    t={t}
                     ops={ops}
                     selected={op?.id || ''}
                     select={setSelected}
@@ -770,8 +700,8 @@ function App() {
               <PageHead
                 title={t('Performance', '表现复盘')}
                 description={t(
-                  'Progress begins with evidence, not a headline score.',
-                  '进步来自证据，而不是一个总分。',
+                  'Review your exact words, check the evidence and rehearse a difficult question.',
+                  '回看作答原文，核对评价依据，重练难题。',
                 )}
               />
               {report ? (
@@ -813,7 +743,7 @@ function App() {
                     <button
                       className="oprow"
                       key={s.id}
-                      onClick={() => setReport(s)}
+                      onClick={() => openSession(s)}
                     >
                       <span className="companyicon">
                         <AudioLines size={20} />
@@ -822,7 +752,9 @@ function App() {
                         <strong>{s.snapshot.opportunity.role}</strong>
                         <small>
                           {new Date(s.created).toLocaleString()} · {s.mode} ·{' '}
-                          {s.status}
+                          {s.status === 'ended'
+                            ? t('Completed', '已完成')
+                            : t('Resume session', '继续训练')}
                         </small>
                       </div>
                       <span className="tag">
@@ -858,7 +790,7 @@ function App() {
               <PageHead
                 title={t('Candidate knowledge', '职业知识')}
                 description={t(
-                  'A living record of what you have actually done.',
+                  'Keep examples of decisions, outcomes and lessons learned for future interviews.',
                   '积累真实做过的事，让每次表达都有据可依。',
                 )}
                 action={
@@ -868,35 +800,32 @@ function App() {
                   </button>
                 }
               />
-              <div className="knowledgebar">
-                <div className="search">
-                  <Search size={17} />
-                  <input
-                    aria-label="Search stories"
-                    placeholder={t('Search your story bank', '搜索经历库')}
-                    value={filter}
-                    onChange={(e) => setFilter(e.target.value)}
-                  />
+              {stories.length > 0 && (
+                <div className="knowledgebar">
+                  <div className="search">
+                    <Search size={17} />
+                    <input
+                      aria-label="Search stories"
+                      placeholder={t('Search your story bank', '搜索经历库')}
+                      value={filter}
+                      onChange={(e) => setFilter(e.target.value)}
+                    />
+                  </div>
+                  <span className="tag">
+                    STAR(R) · {stories.length} stories
+                  </span>
                 </div>
-                <span className="tag">STAR(R) · {stories.length} stories</span>
-              </div>
+              )}
               {stories.length ? (
-                stories
-                  .filter((s) =>
-                    [
-                      s.title,
-                      s.action,
-                      s.task,
-                      s.result,
-                      s.situation,
-                      s.reflection,
-                      s.source,
-                    ]
-                      .join(' ')
-                      .toLowerCase()
-                      .includes(filter.toLowerCase()),
-                  )
-                  .map((s) => (
+                !visibleStories.length ? (
+                  <div className="notice" role="status">
+                    {t('No matching stories.', '没有匹配的经历。')}{' '}
+                    <button onClick={() => setFilter('')}>
+                      {t('Clear search', '清空搜索')}
+                    </button>
+                  </div>
+                ) : (
+                  visibleStories.map((s) => (
                     <article className="story" key={s.id}>
                       <div className="sectionhead">
                         <h2>{s.title}</h2>
@@ -958,6 +887,7 @@ function App() {
                       </div>
                     </article>
                   ))
+                )
               ) : (
                 <Empty
                   icon={<Library />}
@@ -1110,10 +1040,7 @@ function App() {
           )}
         </main>
         <footer>
-          Next Journey{' '}
-          <span>
-            Interview · {t('Built around your evidence', '围绕你的真实证据')}
-          </span>
+          Next Journey <span>Interview Studio · 2026.12.14</span>
         </footer>
       </div>
       {modal && (
@@ -1123,15 +1050,21 @@ function App() {
               ? t('New opportunity', '新目标岗位')
               : t('Capture an experience', '记录真实经历')
           }
-          close={() => setModal(null)}
+          close={() => {
+            setModal(null);
+            setQuick(false);
+          }}
         >
           {modal === 'opportunity' ? (
             <OpportunityForm
               prior={ops}
+              quick={quick}
+              zh={zh}
               save={async (o) => {
-                await saveOp(o);
+                if (!(await saveOp(o))) return;
                 setModal(null);
-                setPage('Opportunities');
+                setQuick(false);
+                setPage(quick ? 'Studio' : 'Opportunities');
               }}
             />
           ) : (
@@ -1185,7 +1118,7 @@ function Empty({
       <span className="emptyicon">{icon}</span>
       <h3>{title}</h3>
       <p>{text}</p>
-      <button onClick={action}>
+      <button className="primary" onClick={action}>
         {label}
         <Plus size={15} />
       </button>
@@ -1222,10 +1155,14 @@ function Modal({
   );
 }
 function OpportunityForm({
+  quick,
+  zh,
   save,
   prior,
 }: {
   prior: Opportunity[];
+  quick: boolean;
+  zh: boolean;
   save: (o: Opportunity) => Promise<void>;
 }) {
   const [roleTitle, setRoleTitle] = useState('');
@@ -1242,7 +1179,7 @@ function OpportunityForm({
           jd,
           resume: String(f.get('resume')),
           jobFunction: String(f.get('jobFunction') || '') || undefined,
-          domain: String(f.get('domain')),
+          domain: String(f.get('domain') || 'General professional'),
           level: String(f.get('level')),
           created: Date.now(),
           requirements: extractRequirements(jd),
@@ -1250,6 +1187,7 @@ function OpportunityForm({
         });
       }}
     >
+      {quick && <Steps step={0} t={(a, b) => (zh ? b : a)} />}
       <div className="formgrid">
         <label>
           Company / 公司
@@ -1271,42 +1209,50 @@ function OpportunityForm({
             placeholder="Role title"
           />
         </label>
-        <label>
-          Business domain / 业务领域
-          <select name="domain" defaultValue="General professional">
-            {Object.keys(domains).map((x) => (
-              <option key={x} value={x}>
-                {x === 'General professional'
-                  ? 'General professional · AI infers domain from JD in design'
-                  : x}
-              </option>
-            ))}
-          </select>
-        </label>
+        {!quick && (
+          <label>
+            Business domain / 业务领域
+            <select name="domain" defaultValue="General professional">
+              {Object.keys(domains).map((x) => (
+                <option key={x} value={x}>
+                  {x === 'General professional'
+                    ? 'General professional · AI infers domain from JD in design'
+                    : x}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label>
           Seniority / 职级
           <select name="level">
-            <option>Individual contributor</option>
-            <option>Manager</option>
-            <option>Senior leader</option>
-            <option>Executive</option>
+            <option value="Individual contributor">
+              {zh ? '独立贡献者' : 'Individual contributor'}
+            </option>
+            <option value="Manager">{zh ? '经理' : 'Manager'}</option>
+            <option value="Senior leader">
+              {zh ? '高级管理者' : 'Senior leader'}
+            </option>
+            <option value="Executive">{zh ? '高管' : 'Executive'}</option>
           </select>
         </label>
       </div>
-      <label>
-        Job function / 岗位职能
-        <select name="jobFunction">
-          <option value="">
-            Auto ·{' '}
-            {profiles.find((p) => p[1].test(roleTitle))?.[0] ??
-              '按职位及已确认 JD 建议'}
-          </option>
-          {profiles.map((p) => (
-            <option key={p[0]}>{p[0]}</option>
-          ))}
-          <option>{general}</option>
-        </select>
-      </label>
+      {!quick && (
+        <label>
+          Job function / 岗位职能
+          <select name="jobFunction">
+            <option value="">
+              Auto ·{' '}
+              {profiles.find((p) => p[1].test(roleTitle))?.[0] ??
+                '按职位及已确认 JD 建议'}
+            </option>
+            {profiles.map((p) => (
+              <option key={p[0]}>{p[0]}</option>
+            ))}
+            <option>{general}</option>
+          </select>
+        </label>
+      )}
       <DocumentImport target="jd" />
       <label>
         Original job description / JD 原文
@@ -1315,7 +1261,11 @@ function OpportunityForm({
           rows={6}
           maxLength={60000}
           required
-          placeholder="Paste the original job description. Keep the source wording."
+          placeholder={
+            zh
+              ? '粘贴职位描述原文。'
+              : 'Paste the original job description. Keep the source wording.'
+          }
         />
       </label>
       {prior.some((x) => x.resume) && (
@@ -1357,15 +1307,26 @@ function OpportunityForm({
           name="resume"
           rows={4}
           maxLength={60000}
-          placeholder="Paste a redacted resume. Do not include confidential client or account information."
+          placeholder={
+            zh
+              ? '可粘贴完整简历。请去除客户、账号、交易和内部信息。'
+              : 'Paste your résumé. Remove confidential client, account and transaction details.'
+          }
         />
       </label>
       <p className="muted">
-        Saved on this device. Nothing is sent to an AI service when you create a
-        file.
+        {zh
+          ? '仅保存在当前设备。创建档案时不会发送给 AI。'
+          : 'Saved on this device. Creating a file does not share it with AI.'}
       </p>
       <button className="primary" type="submit">
-        Create preparation file
+        {quick
+          ? zh
+            ? '保存并设置面试'
+            : 'Save & set up interview'
+          : zh
+            ? '创建准备档案'
+            : 'Create preparation file'}
       </button>
     </form>
   );
@@ -1498,6 +1459,7 @@ function Research({
   );
 }
 function Setup({
+  t,
   ops,
   selected,
   select,
@@ -1506,8 +1468,11 @@ function Setup({
   ops: Opportunity[];
   selected: string;
   select: (id: string) => void;
-  start: (config: any) => void;
+  t: (a: string, b: string) => string;
+  start: (config: any, design: boolean) => void;
 }) {
+  const gateway = useGateway();
+  const application = ops.find((o) => o.id === selected) ?? ops[0];
   return (
     <div className="setupgrid">
       <form
@@ -1515,21 +1480,25 @@ function Setup({
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
-          start({
-            focusId: String(f.get('focusId') || '') || undefined,
-            mode: String(f.get('mode')),
-            round: String(f.get('round')),
-            pressure: String(f.get('pressure')),
-            language: String(f.get('language')),
-            feedbackLanguage: String(f.get('feedbackLanguage')),
-            minutes: Number(f.get('minutes')),
-          });
+          start(
+            {
+              focusId: String(f.get('focusId') || '') || undefined,
+              mode: String(f.get('mode')),
+              round: String(f.get('round')),
+              pressure: String(f.get('pressure')),
+              language: String(f.get('language')),
+              feedbackLanguage: String(f.get('feedbackLanguage')),
+              minutes: Number(f.get('minutes')),
+            },
+            ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement)
+              ?.value === 'design',
+          );
         }}
       >
-        <span className="eyebrow">SESSION BRIEF</span>
-        <h2>Make this practice count.</h2>
+        <span className="eyebrow">{t('INTERVIEW PLAN', '面试方案')}</span>
+        <h2>{t('Set up your interview', '设置本场面试')}</h2>
         <label>
-          Opportunity
+          {t('Opportunity', '目标岗位')}
           <select value={selected} onChange={(e) => select(e.target.value)}>
             {ops.map((o) => (
               <option key={o.id} value={o.id}>
@@ -1554,7 +1523,7 @@ function Setup({
         </label>
         <div className="formgrid">
           <label>
-            Practice mode
+            {t('Practice mode', '训练模式')}
             <select name="mode">
               {[
                 'Full Simulation',
@@ -1562,13 +1531,24 @@ function Setup({
                 'Focused Drill',
                 'Story Rehearsal',
                 'Adaptive Practice',
-              ].map((x) => (
-                <option key={x}>{x}</option>
+              ].map((x, n) => (
+                <option key={x} value={x}>
+                  {t(
+                    x,
+                    [
+                      '正式模拟',
+                      '教练辅导',
+                      '专项练习',
+                      '经历演练',
+                      '自适应训练',
+                    ][n],
+                  )}
+                </option>
               ))}
             </select>
           </label>
           <label>
-            Interview round
+            {t('Interview round', '面试轮次')}
             <select name="round">
               {[
                 'Hiring Manager',
@@ -1578,73 +1558,99 @@ function Setup({
                 'Case',
                 'Executive',
                 'Offer Discussion',
-              ].map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Pressure
-            <select name="pressure">
-              <option>Balanced</option>
-              <option>Supportive</option>
-              <option>Challenging</option>
-            </select>
-          </label>
-          <label>
-            Duration
-            <select name="minutes">
-              {[15, 30, 45, 60].map((x) => (
+              ].map((x, n) => (
                 <option key={x} value={x}>
-                  {x} minutes
+                  {t(
+                    x,
+                    [
+                      '招聘初筛',
+                      '用人经理',
+                      '行为与胜任力',
+                      '专业与技术',
+                      '案例分析',
+                      '高管面试',
+                      '录用谈判',
+                    ][n],
+                  )}
                 </option>
               ))}
             </select>
           </label>
           <label>
-            Interview language
+            {t('Pressure', '压力等级')}
+            <select name="pressure">
+              <option value="Balanced">{t('Balanced', '适中')}</option>
+              <option value="Supportive">{t('Supportive', '支持型')}</option>
+              <option value="Challenging">{t('Challenging', '高压')}</option>
+            </select>
+          </label>
+          <label>
+            {t('Duration', '面试时长')}
+            <select name="minutes">
+              {[15, 30, 45, 60].map((x) => (
+                <option key={x} value={x}>
+                  {x} {t('minutes', '分钟')}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t('Interview language', '面试语言')}
             <select name="language">
               <option>English</option>
               <option>中文</option>
             </select>
           </label>
           <label>
-            Feedback language
+            {t('Feedback language', '反馈语言')}
             <select name="feedbackLanguage">
               <option>中文</option>
               <option>English</option>
             </select>
           </label>
         </div>
-        <button className="primary wide">
-          <AudioLines size={18} />
-          Enter session
+        {!guest && (
+          <button
+            type="submit"
+            className="primary wide"
+            disabled={!gateway?.text}
+            value="design"
+          >
+            <FileText size={17} />
+            {t('Review materials & design interview', '核对材料并定制面试')}
+          </button>
+        )}
+        <p className="choiceNote">
+          {guest
+            ? t(
+                'Sign in to design a personalized interview. Local rehearsal uses rules on this device.',
+                '登录可定制 AI 面试。本地练习使用设备上的规则。',
+              )
+            : gateway?.text
+              ? t(
+                  'Use the full JD and résumé. Nothing is shared until you approve the copy.',
+                  '使用完整 JD 和简历，确认授权后才会发送。',
+                )
+              : gateway === undefined
+                ? t('Checking AI access…', '正在检查 AI 权限…')
+                : t(
+                    'AI design unavailable. See Settings for access details.',
+                    'AI 设计暂不可用，请在设置中检查权限。',
+                  )}
+        </p>
+        <button
+          className={guest ? 'primary wide' : 'wide'}
+          type="submit"
+          value="basic"
+        >
+          <AudioLines size={17} />
+          {t('Enter session', '进入训练')} ·{' '}
+          {guest
+            ? t('Offline text', '本地文字')
+            : t('Without AI plan', '不生成 AI 方案')}
         </button>
       </form>
-      <aside className="sessionguide">
-        <div className="guideglyph">
-          <AudioLines size={44} />
-        </div>
-        <h2>
-          A conversation.
-          <br />
-          Not a performance.
-        </h2>
-        <p>
-          Take a breath. Think before you answer. Use examples you can stand
-          behind.
-        </p>
-        <ul>
-          <li>One question at a time</li>
-          <li>Follow-ups grounded in your experience</li>
-          <li>Feedback after a full simulation</li>
-          <li>No recording saved</li>
-        </ul>
-        <div className="notice">
-          Live voice requires verified private access and a free Gemini project.
-          Offline text rehearsal is available without an API key.
-        </div>
-      </aside>
+      <MaterialBrief t={t} op={application} />
     </div>
   );
 }
@@ -1846,7 +1852,15 @@ function SessionPanel({
     }
   }
   return (
-    <div className={voice ? 'studio live' : 'studio'}>
+    <div
+      className={
+        voice
+          ? 'studio live'
+          : liveState === 'paused' && current.prepared
+            ? 'studio hasPlan'
+            : 'studio'
+      }
+    >
       <div className="studiobar">
         <span>
           {current.snapshot.opportunity.company} / {current.round}
@@ -1887,20 +1901,26 @@ function SessionPanel({
         <h2>
           {
             {
-              paused: 'Ready when you are.',
-              connecting: 'Connecting securely…',
-              opening: 'Waiting for the first question…',
+              paused: zh ? '准备开始' : 'Ready when you are.',
+              connecting: zh ? '正在连接…' : 'Connecting securely…',
+              opening: zh ? '正在等待首问…' : 'Waiting for the first question…',
               listening: voice
                 ? answerState === 'waiting'
                   ? zh
                     ? '等待面试官回应，麦克风发送已暂停'
                     : 'Answer sent. Waiting for audio…'
-                  : 'Listening. Take your time.'
-                : 'Think it through. Make it yours.',
-              speaking: 'Interviewer speaking',
-              reconnecting: 'Restoring your conversation…',
-              error: 'Session interrupted.',
-              ended: 'Session complete.',
+                  : zh
+                    ? '正在聆听，请慢慢说。'
+                    : 'Listening. Take your time.'
+                : zh
+                  ? '请用自己的话回答。'
+                  : 'Think it through. Make it yours.',
+              speaking: zh ? '面试官正在说话' : 'Interviewer speaking',
+              reconnecting: zh
+                ? '正在恢复对话…'
+                : 'Restoring your conversation…',
+              error: zh ? '训练中断' : 'Session interrupted.',
+              ended: zh ? '训练结束' : 'Session complete.',
             }[liveState]
           }
         </h2>
@@ -1913,14 +1933,24 @@ function SessionPanel({
                 current.turns.at(-1)?.speaker === 'interviewer'
                 ? current.turns.at(-1)?.text
                 : muted
-                  ? 'Microphone muted. Unmute to speak.'
-                  : 'Audio streams directly to Gemini. Mute to type a redacted answer.'
+                  ? zh
+                    ? '麦克风已静音。取消静音即可继续。'
+                    : 'Microphone muted. Unmute to speak.'
+                  : zh
+                    ? '音频直接发送至 Gemini。静音后可输入文字。'
+                    : 'Audio streams directly to Gemini. Mute to type a redacted answer.'
               : liveState === 'paused'
                 ? gateway?.enabled
                   ? current.prepared
-                    ? 'Voice adapts to your answers. Offline text uses the saved plan.'
-                    : 'Without a plan, voice uses confirmed JD excerpts and excludes résumé text.'
-                  : 'Voice requires owner sign-in and an enabled gateway. Local practice is available.'
+                    ? zh
+                      ? '语音面试会根据你的回答追问，离线文字模式使用已生成的方案。'
+                      : 'Voice adapts to your answers. Offline text uses the saved plan.'
+                    : zh
+                      ? '当前未生成方案。语音面试使用已确认的 JD 条目，不会发送简历原文。'
+                      : 'Without a plan, voice uses confirmed JD excerpts and excludes résumé text.'
+                  : zh
+                    ? '本地文字练习可用，语音需要登录并启用 AI。'
+                    : 'Voice requires owner sign-in and an enabled gateway. Local practice is available.'
                 : 'Local structured prompts · No AI assessment during practice.'}
         </p>
         {message && (
@@ -1940,10 +1970,16 @@ function SessionPanel({
               >
                 <Mic size={17} />
                 {!guest && sessionStorage.getItem('resume-v2:' + current.id)
-                  ? 'Resume live voice'
+                  ? zh
+                    ? '恢复语音面试'
+                    : 'Resume live voice'
                   : current.turns.at(-1)?.speaker === 'interviewer'
-                    ? 'Continue from last question'
-                    : 'Start live voice'}
+                    ? zh
+                      ? '从上一问继续'
+                      : 'Continue from last question'
+                    : zh
+                      ? '开始语音面试'
+                      : 'Start live voice'}
               </button>
               {!guest && sessionStorage.getItem('resume-v2:' + current.id) && (
                 <button
@@ -1960,7 +1996,7 @@ function SessionPanel({
                 disabled={elapsed >= current.minutes * 60}
                 onClick={offline}
               >
-                Use offline text
+                {zh ? '使用离线文字练习' : 'Use offline text'}
               </button>
             </>
           ) : (
@@ -1991,7 +2027,7 @@ function SessionPanel({
                   }}
                 >
                   {muted ? <MicOff size={18} /> : <Mic size={18} />}{' '}
-                  {muted ? 'Unmute' : 'Mute'}
+                  {muted ? (zh ? '取消静音' : 'Unmute') : zh ? '静音' : 'Mute'}
                 </button>
               )}
               <button
@@ -2002,18 +2038,18 @@ function SessionPanel({
                 }}
               >
                 <Pause size={17} />
-                Pause
+                {zh ? '暂停' : 'Pause'}
               </button>
               {voice && liveState === 'speaking' && (
                 <button onClick={() => live.current?.interrupt()}>
-                  Stop playback
+                  {zh ? '停止播放' : 'Stop playback'}
                 </button>
               )}
             </>
           )}
           <button className="danger" onClick={finish}>
             <Square size={15} />
-            End & review
+            {zh ? '结束并复盘' : 'End & review'}
           </button>
         </div>
         <div className="actions center">
@@ -2023,11 +2059,11 @@ function SessionPanel({
               checked={captions}
               onChange={(e) => setCaptions(e.target.checked)}
             />
-            Show transcript
+            {zh ? '显示文字记录' : 'Show transcript'}
           </label>
           {(liveState === 'paused' || liveState === 'error') && (
             <button className="textbutton" onClick={close}>
-              Save & leave
+              {zh ? '保存并离开' : 'Save & leave'}
             </button>
           )}
         </div>
@@ -2226,6 +2262,10 @@ function Report({
           </button>
         </div>
       </div>
+      <Steps
+        t={(a, b) => (document.documentElement.lang.startsWith('zh') ? b : a)}
+        step={3}
+      />
       <div className="reporthead">
         <span className="eyebrow">SESSION REVIEW</span>
         <h2>{i.snapshot.opportunity.role}</h2>

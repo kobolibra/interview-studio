@@ -85,7 +85,9 @@ test('synthetic microphone through actual WebAudio capture and playback', async 
     .getByLabel('Original job description / JD 原文')
     .fill('Manage risk');
   await page.getByRole('button', { name: 'Create preparation file' }).click();
-  await page.getByRole('button', { name: 'Practice', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Set up interview', exact: true })
+    .click();
   await page.getByRole('button', { name: 'Enter session' }).click();
   await page.getByText('Start live voice').click();
   await expect(page.getByText('Interviewer speaking')).toBeVisible();
@@ -239,7 +241,9 @@ for (const trigger of [
       await page
         .getByRole('button', { name: 'Create preparation file' })
         .click();
-      await page.getByRole('button', { name: 'Practice', exact: true }).click();
+      await page
+        .getByRole('button', { name: 'Set up interview', exact: true })
+        .click();
       await page.getByRole('button', { name: 'Enter session' }).click();
       await page.getByText('Start live voice').click();
       if (trigger === 'offline') {
@@ -363,7 +367,9 @@ test('explicit answer boundary resumes audio without recording control prompts',
     .getByLabel('Original job description / JD 原文')
     .fill('Manage migrations');
   await page.getByRole('button', { name: 'Create preparation file' }).click();
-  await page.getByRole('button', { name: 'Practice', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Set up interview', exact: true })
+    .click();
   await page.getByRole('button', { name: 'Enter session' }).click();
   await page.getByText('Start live voice').click();
   await page.getByRole('button', { name: 'Finish answer' }).click();

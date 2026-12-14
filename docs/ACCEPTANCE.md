@@ -1,3 +1,11 @@
+# Interview workspace · 14 December 2026
+
+Guest and owner workspaces keep their separate local databases. Guests can sign in for AI or create an opportunity for local practice. Owners use Start AI interview → Save & set up interview → Review materials & design interview → Generate interview. For existing applications, select the role on Overview or choose Set up interview on Opportunities. Full-text sharing is never preselected. Canceling the direct design step does not create a session. The saved application remains local.
+
+The setup form also offers Enter session without an AI plan. In this path voice uses confirmed JD excerpts, and offline text uses local rules. Performance opens unfinished sessions in Studio to avoid premature review. The application brief links to the latest saved plan with its own approved copy and date. A completed plan is available for review and rehearsal.
+
+Run npm test, npm run build, npm run test:auth-runtime and CHROMIUM_PATH=/path/to/chromium npm run test:e2e. New English and Chinese cases exercise consent cancellation, plan creation, question confidentiality, navigation and recovery on desktop and mobile Chromium. test-results/screens holds the UI captures. The AI and device cases use fixtures. A separate production-build guest check at 1440 and 390 px tested local creation through typed rehearsal with no requests to /api/. No new provider or physical device test is implied by this UI release.
+
 # Spoken answers and source attribution · 14 December 2026
 
 [Observed runs with fictional inputs](audio-recovery-2026-12-14.json) cover five text-only cases and three designs with real provider audio. The Worker harness exercised constrained ephemeral credentials and the v1beta WebSocket. It generated a separate candidate voice, converted PCM from 24 to 16 kHz and streamed 40 ms frames with 30 trailing silent frames. No human microphone or local speaker was involved.

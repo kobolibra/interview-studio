@@ -6,7 +6,7 @@ test('local preparation, practice, review and persistence', async ({
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
   await expect(
-    page.getByRole('heading', { name: 'Preparation with purpose.' }),
+    page.getByRole('heading', { name: 'Practice for the role you want.' }),
   ).toBeVisible();
   await page.screenshot({
     path: `test-results/screens/${testInfo.project.name}-overview.png`,
@@ -39,7 +39,9 @@ test('local preparation, practice, review and persistence', async ({
     path: `test-results/screens/${testInfo.project.name}-opportunity.png`,
     fullPage: true,
   });
-  await page.getByRole('button', { name: 'Practice', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Set up interview', exact: true })
+    .click();
   await page.getByLabel('Practice focus').selectOption({ index: 1 });
   await page.getByRole('button', { name: 'Enter session' }).click();
   await page.getByRole('button', { name: 'Use offline text' }).click();
@@ -115,7 +117,9 @@ test('locked mic, paused session reload and individual question replay', async (
     .getByLabel('Original job description / JD 原文')
     .fill('Manage risk');
   await page.getByRole('button', { name: 'Create preparation file' }).click();
-  await page.getByRole('button', { name: 'Practice', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Set up interview', exact: true })
+    .click();
   await page.getByRole('button', { name: 'Enter session' }).click();
   await expect(
     page.getByRole('button', { name: 'Start live voice' }),
@@ -244,7 +248,9 @@ test('same industry, distinct job function and selected résumé evidence', asyn
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  await page.getByRole('button', { name: 'Practice', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Set up interview', exact: true })
+    .click();
   await page.getByRole('button', { name: 'Enter session' }).click();
   await page.getByText('Use offline text').click();
   await expect(page.locator('.transcript')).toContainText('Financial crime');
@@ -265,7 +271,9 @@ test('role-specific review links source to practice and overview', async ({
     .fill('Develop institutional client relationships.');
   await page.getByRole('button', { name: 'Create preparation file' }).click();
   await page.getByRole('checkbox').first().check();
-  await page.getByRole('button', { name: 'Practice', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Set up interview', exact: true })
+    .click();
   await page.getByLabel('Feedback language').selectOption('English');
   await page.getByRole('button', { name: 'Enter session' }).click();
   await page.getByText('Use offline text').click();
