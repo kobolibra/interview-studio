@@ -23,7 +23,12 @@ export function PracticeDesk({
   const q = pending
     ? last?.text
     : latest && answer
-      ? probe(latest, answer.text, zh)?.question
+      ? (latest.prepared?.design.stages.find(
+          (s) => !latest.turns.some((t) => t.text === s.challenge),
+        )?.challenge ??
+        (latest.prepared
+          ? undefined
+          : probe(latest, answer.text, zh)?.question))
       : undefined;
   return (
     <section className="desk">
@@ -43,7 +48,10 @@ export function PracticeDesk({
         </span>
         <h2>{target.role}</h2>
         <p>
-          {target.company} · {mandate(target)?.label[n] ?? target.domain}
+          {target.company} ·{' '}
+          {latest?.prepared?.design.jobFunction ??
+            mandate(target)?.label[n] ??
+            target.domain}
         </p>
         <button className="primary" onClick={() => open(latest)}>
           {pending
@@ -75,14 +83,19 @@ export function PracticeDesk({
         </span>
         <p>
           {q ??
+            latest?.prepared?.documents.jd.split(/\n/)[0] ??
             lines[0]?.quote ??
             (zh
               ? '先在目标岗位中确认一条关键职责。'
               : 'Confirm a responsibility in Opportunities to ground your next interview.')}
         </p>
         <small>
-          {lines.length} {zh ? '条已确认职责' : 'confirmed requirements'} ·{' '}
-          {latest?.turns.filter((t) => t.speaker === 'candidate').length ?? 0}{' '}
+          {latest?.prepared
+            ? latest.prepared.design.stages.length +
+              (zh ? ' 个阶段' : ' stages')
+            : lines.length +
+              (zh ? ' 条已确认职责' : ' confirmed requirements')}{' '}
+          · {latest?.turns.filter((t) => t.speaker === 'candidate').length ?? 0}{' '}
           {zh ? '次作答' : 'answers'}
         </small>
       </div>

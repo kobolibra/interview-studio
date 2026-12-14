@@ -1,3 +1,5 @@
+import { DesignPanel, DesignReport, sharing } from './DesignPanel';
+import { planRequirements } from './blueprint';
 import { PracticeDesk, ResponseNotes } from './PracticeDesk';
 import { profiles, profile, general, evidenceTopic } from './profiles';
 import { VoiceReport } from './VoiceReport';
@@ -705,6 +707,7 @@ function App() {
               {active ? (
                 <SessionPanel
                   key={active.id}
+                  zh={zh}
                   interview={active}
                   update={updateInterview}
                   close={() => {
@@ -781,6 +784,7 @@ function App() {
                   rehearse={async (q) => {
                     const retry: Interview = {
                       ...report,
+                      prepared: report.prepared,
                       offlineDraft: undefined,
                       voiceDraft: undefined,
                       timings: undefined,
@@ -1123,6 +1127,7 @@ function App() {
         >
           {modal === 'opportunity' ? (
             <OpportunityForm
+              prior={ops}
               save={async (o) => {
                 await saveOp(o);
                 setModal(null);
@@ -1218,7 +1223,9 @@ function Modal({
 }
 function OpportunityForm({
   save,
+  prior,
 }: {
+  prior: Opportunity[];
   save: (o: Opportunity) => Promise<void>;
 }) {
   const [roleTitle, setRoleTitle] = useState('');
@@ -1268,7 +1275,11 @@ function OpportunityForm({
           Business domain / 业务领域
           <select name="domain" defaultValue="General professional">
             {Object.keys(domains).map((x) => (
-              <option key={x}>{x}</option>
+              <option key={x} value={x}>
+                {x === 'General professional'
+                  ? 'General professional · AI infers domain from JD in design'
+                  : x}
+              </option>
             ))}
           </select>
         </label>
@@ -1307,6 +1318,38 @@ function OpportunityForm({
           placeholder="Paste the original job description. Keep the source wording."
         />
       </label>
+      {prior.some((x) => x.resume) && (
+        <label>
+          Copy a résumé snapshot / 复用投递版本
+          <select
+            defaultValue=""
+            onChange={(e) => {
+              const entry = prior.find((x) => x.id === e.target.value);
+              const target = e.target.form?.elements.namedItem(
+                'resume',
+              ) as HTMLTextAreaElement;
+              if (
+                entry &&
+                target &&
+                (!target.value ||
+                  confirm('Replace this draft with the selected résumé?'))
+              )
+                target.value = entry.resume;
+              e.target.value = '';
+            }}
+          >
+            <option value="">Choose a previous application</option>
+            {prior
+              .filter((x) => x.resume)
+              .map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.role} · {x.company} ·{' '}
+                  {new Date(x.created).toLocaleString()}
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
       <DocumentImport target="resume" />
       <label>
         Resume / 简历
@@ -1606,12 +1649,14 @@ function Setup({
   );
 }
 function SessionPanel({
+  zh,
   interview,
   update,
   close,
   review,
 }: {
   interview: Interview;
+  zh: boolean;
   update: (i: Interview) => Promise<void>;
   close: () => void;
   review: (i: Interview) => void;
@@ -1721,15 +1766,19 @@ function SessionPanel({
     if (
       !gateway?.enabled ||
       !confirm(
-        (evidenceTopic(cur.current.snapshot.opportunity, cur.current.focusId)
-          ? 'Includes the selected résumé topic only: ' +
-            evidenceTopic(
+        (cur.current.prepared
+          ? sharing
+          : (evidenceTopic(
               cur.current.snapshot.opportunity,
               cur.current.focusId,
-            ) +
-            '. '
-          : '') +
-          consentText +
+            )
+              ? 'Includes the selected résumé topic only: ' +
+                evidenceTopic(
+                  cur.current.snapshot.opportunity,
+                  cur.current.focusId,
+                ) +
+                '. '
+              : '') + consentText) +
           'live audio, answers you explicitly send, and the last six turns on a fresh connection?',
       )
     )
@@ -1804,6 +1853,19 @@ function SessionPanel({
           :{(elapsed % 60).toString().padStart(2, '0')}
         </span>
       </div>
+      {liveState === 'paused' && (
+        <DesignPanel
+          zh={zh}
+          i={current}
+          enabled={!!gateway?.text}
+          save={(prepared) => {
+            sessionStorage.removeItem('resume-v2:' + cur.current.id);
+            live.current?.stop();
+            live.current = null;
+            persist({ ...cur.current, prepared });
+          }}
+        />
+      )}
       <div className="voicearea">
         <span className="tag">
           {voice
@@ -1846,7 +1908,9 @@ function SessionPanel({
                   : 'Audio streams directly to Gemini. Mute to type a redacted answer.'
               : liveState === 'paused'
                 ? gateway?.enabled
-                  ? 'Choose voice or local rehearsal.'
+                  ? current.prepared
+                    ? 'Voice adapts to your answers. Offline text uses the saved plan.'
+                    : 'Without a plan, voice uses confirmed JD excerpts and excludes résumé text.'
                   : 'Voice requires owner sign-in and an enabled gateway. Local practice is available.'
                 : 'Local structured prompts · No AI assessment during practice.'}
         </p>
@@ -2085,7 +2149,10 @@ function Report({
   async function assess() {
     if (
       !gateway?.text ||
-      !confirm(consentText + 'the full transcript for review?')
+      !confirm(
+        (i.prepared ? sharing : consentText) +
+          'the full transcript for review?',
+      )
     )
       return;
     setBusy(true);
@@ -2158,7 +2225,8 @@ function Report({
               disabled={
                 busy ||
                 !gateway?.text ||
-                !i.snapshot.opportunity.requirements.some((r) => r.confirmed)
+                (!i.prepared &&
+                  !i.snapshot.opportunity.requirements.some((r) => r.confirmed))
               }
               onClick={assess}
             >
@@ -2166,7 +2234,8 @@ function Report({
                 ? 'Analyzing…'
                 : !gateway?.text
                   ? 'Review locked · Settings'
-                  : !i.snapshot.opportunity.requirements.some(
+                  : !i.prepared &&
+                      !i.snapshot.opportunity.requirements.some(
                         (r) => r.confirmed,
                       )
                     ? 'No confirmed requirement'
@@ -2179,6 +2248,19 @@ function Report({
           </div>
         )}
       </div>
+      {i.prepared && (
+        <DesignReport
+          p={i.prepared}
+          practice={(text) =>
+            rehearse({
+              id: uid(),
+              speaker: 'interviewer',
+              at: Date.now(),
+              text,
+            })
+          }
+        />
+      )}
       {assessment && (
         <section className="assessment">
           <h2>Evidence assessment</h2>
@@ -2194,9 +2276,10 @@ function Report({
               <small>
                 {a.dimension} ·{' '}
                 {
-                  i.snapshot.opportunity.requirements.find(
-                    (r) => r.id === a.requirementId,
-                  )?.quote
+                  (i.prepared
+                    ? planRequirements(i.prepared)
+                    : i.snapshot.opportunity.requirements
+                  ).find((r) => r.id === a.requirementId)?.quote
                 }
               </small>
               <p>{a.rationale}</p>
@@ -2220,7 +2303,9 @@ function Report({
       )}
       <div className="detailgrid">
         <section>
-          {i.status === 'ended' && <ResponseNotes i={i} retry={rehearse} />}
+          {i.status === 'ended' && !i.prepared && (
+            <ResponseNotes i={i} retry={rehearse} />
+          )}
           {i.status === 'ended' && <ReviewGuide i={i} />}
           <VoiceReport session={i} />
           {(i.voiceDraft || i.offlineDraft) && (

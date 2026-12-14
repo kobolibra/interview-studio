@@ -17,7 +17,7 @@ const env = {
   LIVE_MODEL: 'gemini-4-live',
   TEXT_MODEL: 'gemini-3.5-flash-lite',
 };
-async function request(path: string, from = origin) {
+async function request(path: string, from = origin, body?: unknown) {
   const token = await new SignJWT({ email: env.OWNER_EMAIL, sub: '123' })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
@@ -36,7 +36,7 @@ async function request(path: string, from = origin) {
         'Content-Type': 'application/json',
         Cookie: '__Host-interview-session=' + token,
       },
-      body: JSON.stringify({ interview: i }),
+      body: JSON.stringify(body ?? { interview: i }),
     }),
     env,
   );
@@ -96,4 +96,56 @@ it('disables all key-backed operations including catalog when the operator switc
   } finally {
     env.AI_ENABLED = original;
   }
+});
+it('designs an unknown role through the authenticated SDK with approved documents only', async () => {
+  const stage = (x: string) => ({
+    competency: x,
+    jdQuote: 'lighthouse',
+    cvQuote: 'marine',
+    match: 'transferable',
+    hypothesis: 'verify',
+    question: x + ' example?',
+    clarify: x + ' role?',
+    challenge: x + ' costs?',
+    standard: 'ownership',
+  });
+  const output = {
+    industry: 'Maritime',
+    mission: 'light',
+    jobFunction: 'navigation',
+    trajectory: 'sea',
+    stages: [stage('rescue'), stage('maintenance')],
+  };
+  const fetcher = vi.fn(async (_url: string, opts: RequestInit) =>
+    Response.json({
+      candidates: [{ content: { parts: [{ text: JSON.stringify(output) }] } }],
+    }),
+  );
+  vi.stubGlobal('fetch', fetcher);
+  const input = {
+    role: 'Keeper',
+    level: 'Manager',
+    mode: 'Full Simulation',
+    round: 'Case',
+    pressure: 'Balanced',
+    minutes: 30,
+    language: 'English',
+    documents: {
+      jd: 'Maintain lighthouse',
+      resume: 'marine safety',
+      letter: '',
+      focus: '',
+      notes: 'secret-note',
+    },
+  };
+  expect(
+    (await request('/api/design', 'https://other.invalid', input)).status,
+  ).toBe(403);
+  expect(fetcher).not.toHaveBeenCalled();
+  const r = await request('/api/design', origin, input);
+  expect(r.status).toBe(200);
+  expect(await r.json()).toEqual(output);
+  expect(String(fetcher.mock.calls[0][1].body)).toContain('marine safety');
+  expect(String(fetcher.mock.calls[0][1].body)).not.toContain('secret-note');
+  expect(fetcher).toHaveBeenCalledTimes(1);
 });

@@ -1,3 +1,4 @@
+import { design } from './design';
 import { providerInput } from '../src/privacy';
 import { GoogleGenAI, Modality } from '@google/genai';
 import { authorized, googleAuthRoute, type AuthEnv } from './auth';
@@ -113,6 +114,32 @@ export default {
         });
       } catch {
         return json({ error: 'Model list unavailable.' }, 502);
+      }
+    }
+    if (url.pathname === '/api/design') {
+      if (req.method !== 'POST') return json({ error: 'POST required' }, 405);
+      if (req.headers.get('Origin') !== url.origin)
+        return json({ error: 'Origin rejected' }, 403);
+      if (!req.headers.get('Content-Type')?.startsWith('application/json'))
+        return json({ error: 'JSON required' }, 415);
+      if (!freeGate(env) || !env.TEXT_MODEL || !env.GEMINI_API_KEY)
+        return json({ error: 'Free project unavailable' }, 503);
+      try {
+        return json(
+          await design(
+            await readBoundedJson(req),
+            env.GEMINI_API_KEY,
+            env.TEXT_MODEL,
+          ),
+        );
+      } catch (e) {
+        if (e instanceof RangeError) return json({ error: 'Too large' }, 413);
+        if ((e as { status?: number }).status === 429)
+          return json({ error: 'Quota exhausted' }, 429);
+        return json(
+          { error: 'Design unavailable or source verification failed' },
+          502,
+        );
       }
     }
     if (url.pathname === '/api/assess') {

@@ -1501,3 +1501,16 @@ button:disabled {
 .probe a{display:block;margin:12px 0;color:#396355;font-size:14px;text-underline-offset:3px}
 .probe p{margin-bottom:16px}
 @media(max-width:760px){.desk{grid-template-columns:1fr;gap:20px;padding:20px}.desk>div+div{border:0;border-top:1px solid #bfd4c9;padding:16px 0 0}}
+
+.designStrip,.designReport{padding:20px 24px;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.designStrip{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:.9rem}
+.designStrip small{display:block;margin-top:4px;color:#53655e}
+.designDialog{width:min(640px,94vw);max-height:90dvh;overflow-y:auto;text-align:left;color:#203932}
+.designDialog p,.designReport p,.designSources p{font-size:.9rem;line-height:1.6}
+.designDialog label{margin:16px 0}
+.designDialog .designConsent{display:flex;flex-direction:row;align-items:flex-start;gap:12px;line-height:1.5;font-weight:400}
+.designConsent input{width:18px;min-width:18px;height:18px;accent-color:#185b50}
+.designReport details,.designSources[open]{border-top:1px solid var(--border);padding:16px 0}
+.designSources[open]{width:100%;max-height:44vh;overflow:auto}
+.designSources p{white-space:pre-wrap}
+.designReport summary,.designSources summary{cursor:pointer;font-weight:600;color:#17574b}

@@ -1,40 +1,45 @@
 import { profile, profiles, evidenceTopic, general } from './profiles';
 import type { Interview } from './domain';
 
-// Use a positive list. Never forward private notes, raw CV, research, story bank
-// or unreviewed requirements. Quoted JD lines remain untrusted input.
+import { planRequirements, validatePlan } from './blueprint';
+// Only a separately approved session copy may carry full text. Never forward
+// original workspace documents, private notes, research or the story bank.
 export function providerInput(
   i: Interview,
   purpose: 'live' | 'review',
   resuming = false,
 ): Interview {
   const o = i.snapshot.opportunity;
-  const requirements = o.requirements
-    .filter(
-      (r) =>
-        r.confirmed &&
-        r.kind === 'explicit' &&
-        r.quote === r.text &&
-        !!r.quote.trim() &&
-        o.jd.includes(r.quote),
-    )
-    .map(({ id, text }) => ({
-      id,
-      text,
-      quote: text,
-      confirmed: true,
-      kind: 'explicit' as const,
-    }));
+  const prepared = i.prepared ? validatePlan(i.prepared) : undefined;
+  const requirements = prepared
+    ? planRequirements(prepared)
+    : o.requirements
+        .filter(
+          (r) =>
+            r.confirmed &&
+            r.kind === 'explicit' &&
+            r.quote === r.text &&
+            !!r.quote.trim() &&
+            o.jd.includes(r.quote),
+        )
+        .map(({ id, text }) => ({
+          id,
+          text,
+          quote: text,
+          confirmed: true,
+          kind: 'explicit' as const,
+        }));
   const turns =
     purpose === 'review' ? i.turns : resuming ? [] : i.turns.slice(-6);
   return {
+    prepared,
     id: i.id,
     opportunityId: i.opportunityId,
     created: i.created,
     adaptiveIndex: i.mode === 'Adaptive Practice' ? i.adaptiveIndex : undefined,
     focusId: requirements.find((r) => r.id === i.focusId)?.id,
     practiceTopic:
-      purpose === 'live'
+      !prepared && purpose === 'live'
         ? profiles.find(
             (p) => p[0] === (evidenceTopic(o, i.focusId) ?? i.practiceTopic),
           )?.[0]
@@ -56,8 +61,8 @@ export function providerInput(
         id: o.id,
         company: 'Private employer',
         role: o.role,
-        jobFunction: profile(o)?.[0] ?? general,
-        domain: o.domain,
+        jobFunction: prepared ? general : (profile(o)?.[0] ?? general),
+        domain: prepared ? 'General professional' : o.domain,
         level: o.level,
         created: o.created,
         requirements,

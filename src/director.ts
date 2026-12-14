@@ -1,3 +1,4 @@
+import { plannedNext } from './blueprint';
 import { mandate, probe } from './mandate';
 import { profile, evidenceTopic, profiles } from './profiles';
 import type { Interview, Turn } from './domain';
@@ -72,6 +73,7 @@ export function focusLine(i: Interview) {
   );
 }
 export function opening(i: Interview) {
+  if (i.prepared) return i.prepared.design.stages[0].question;
   const zh = i.language === '中文',
     o = i.snapshot.opportunity;
   const focus =
@@ -215,6 +217,7 @@ export function reviewSignals(turns: Turn[], zh: boolean) {
   });
 }
 export function nextQuestion(i: Interview, answer: string) {
+  if (i.prepared) return plannedNext(i, answer);
   const zh = i.language === '中文';
   const asked = new Set(
     i.turns.filter((t) => t.speaker === 'interviewer').map((t) => t.text),

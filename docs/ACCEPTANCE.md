@@ -1,3 +1,13 @@
+# Session-specific interview design · 14 December 2026
+
+In Studio, enter a new session and select Review materials before the first question. The owner can edit the session copy of the JD and résumé, add a letter and explicitly approve a single design call. Editing clears consent. The default path still omits résumé text. No original workspace attachments, notes or stories are added to the approved packet. Audio and review have separate confirmations. Exported sessions include the private documents. Use a trusted browser profile.
+
+The authenticated /api/design route uses the existing free gate, configured text model, one SDK attempt, origin enforcement, a 512000-byte cap and no tools. Every design is checked for exact source substrings and duplicate questions. This cannot establish that a quoted statement is true, relevant or complete. Extracted document text should be checked against the file. A redacted JD focus is omitted if absent. Only session copies are used for new designs. Prior application snapshots can be copied into new opportunities. Rehearsing an entire session reuses the saved design.
+
+With a design, Live receives the approved documents and derived stages. The local fallback can also use a saved design with a simple clarification/challenge heuristic. Without design, legacy local templates remain available. Assessment references stage-N and requires candidate quotes. No evidence of hiring validity is implied.
+
+Tests use synthetic applications (including ecology and maritime occupations), a stubbed Google transport and Chromium desktop/mobile emulation. They cover full-text round trips, removal of private originals, malformed citations, consent changes, 429, rehearsal and review. These tests do not measure provider output quality, hardware behavior or 60-minute reliability. Prior release notes below describe older defaults.
+
 # Backup integrity and gateway audit · 13 December 2026
 
 70 unit tests, 22 Chromium tests across desktop and Pixel 7 emulation, production build and workerd redirect check passed. The browser backup test uses only synthetic data and an isolated browser profile.
