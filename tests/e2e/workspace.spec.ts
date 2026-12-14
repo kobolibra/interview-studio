@@ -213,3 +213,40 @@ test('backup conflicts roll back earlier writes and deletion respects unrelated 
     'keep',
   );
 });
+test('same industry, distinct job function and selected résumé evidence', async ({
+  page,
+}, info) => {
+  await page.goto('/');
+  await page
+    .getByRole('button', { name: 'Add opportunity', exact: true })
+    .click();
+  await page.getByLabel('Company / 公司').fill('Fixture Bank');
+  await page.getByLabel('Role / 岗位').fill('Client Service Executive');
+  await page
+    .getByLabel('Business domain')
+    .selectOption('Securities services & custody');
+  await page
+    .getByLabel('Original job description')
+    .fill('Own client escalation and service delivery.');
+  await page.getByLabel('Resume / 简历').fill('KYC case 12345');
+  await page.getByRole('button', { name: 'Create preparation file' }).click();
+  await page.getByRole('checkbox').first().check();
+  await page.getByLabel('Verified résumé line').selectOption({ index: 1 });
+  await expect(
+    page.getByText(/Practice topic · Financial crime/),
+  ).toBeVisible();
+  await page.screenshot({
+    path: 'test-results/screens/' + info.project.name + '-function.png',
+    fullPage: true,
+  });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.getByRole('button', { name: 'Practice', exact: true }).click();
+  await page.getByRole('button', { name: 'Enter session' }).click();
+  await page.getByText('Use offline text').click();
+  await expect(page.locator('.transcript')).toContainText('Financial crime');
+  await expect(page.locator('.transcript')).not.toContainText('12345');
+});

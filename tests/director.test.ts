@@ -93,3 +93,48 @@ it('rejects instruction injection in imported control fields and duplicate evide
   const t = { speaker: 'candidate', id: 'duplicate', text: 'A', at: 1 };
   expect(sessionSchema.safeParse({ ...i, turns: [t, t] }).success).toBe(false);
 });
+import { profile, profiles, evidenceTopic } from '../src/profiles';
+import { directorPrompt } from '../src/domain';
+it.each([
+  ['Compliance Officer-Trading, China Securities', 'Compliance'],
+  ['Alternative Ops Fund Accounting, VP', 'Fund accounting'],
+  ['Relationship Manager, Financial Institutions Group (FIG)', 'Coverage'],
+  ['Client Service Executive', 'Client service'],
+  [
+    'Senior Site Reliability Engineer, Institutional Sales & Trading',
+    'Technology',
+  ],
+  ['基金会计', 'Fund accounting'],
+])('distinguishes %s by function', (title, family) => {
+  const i = fixture();
+  const o = i.snapshot.opportunity;
+  o.role = title;
+  expect(profile(o)?.[0]).toContain(family);
+  expect(opening(i)).toContain(profile(o)![2]);
+  expect(directorPrompt(providerInput(i, 'live'))).toContain(profile(o)![4]);
+});
+it('transfers only an explicitly selected résumé topic through both private projections', () => {
+  const i = fixture(),
+    o = i.snapshot.opportunity;
+  o.role = 'Client Service Executive';
+  o.resume = 'KYC on private account 12345\nFund accounting, secret bank';
+  i.focusId = 'r1';
+  const before = opening(i);
+  expect(evidenceTopic(o)).toBeUndefined();
+  o.requirements[0].cvLine = o.resume.split('\n')[0];
+  expect(opening(i)).not.toBe(before);
+  const p = providerInput(providerInput(i, 'live'), 'live');
+  expect(p.practiceTopic).toContain('Financial crime');
+  expect(JSON.stringify(p)).not.toMatch(/12345|secret bank/);
+  expect(providerInput(i, 'review').practiceTopic).toBeUndefined();
+  o.requirements[0].cvLine = 'unverified KYC';
+  expect(evidenceTopic(o)).toBeUndefined();
+});
+it('manual function overrides the title for the same role', () => {
+  const i = fixture(),
+    o = i.snapshot.opportunity;
+  o.role = 'Client Service Executive';
+  const first = opening(i);
+  o.jobFunction = profiles[0][0];
+  expect(opening(i)).not.toBe(first);
+});

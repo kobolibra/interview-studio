@@ -1,3 +1,4 @@
+import { profile, profiles, evidenceTopic, general } from './profiles';
 import type { Interview } from './domain';
 
 // Use a positive list. Never forward private notes, raw CV, research, story bank
@@ -32,6 +33,12 @@ export function providerInput(
     created: i.created,
     adaptiveIndex: i.mode === 'Adaptive Practice' ? i.adaptiveIndex : undefined,
     focusId: requirements.find((r) => r.id === i.focusId)?.id,
+    practiceTopic:
+      purpose === 'live'
+        ? profiles.find(
+            (p) => p[0] === (evidenceTopic(o, i.focusId) ?? i.practiceTopic),
+          )?.[0]
+        : undefined,
     mode: i.mode,
     round: i.round,
     pressure: i.pressure,
@@ -49,6 +56,7 @@ export function providerInput(
         id: o.id,
         company: 'Private employer',
         role: o.role,
+        jobFunction: profile(o)?.[0] ?? general,
         domain: o.domain,
         level: o.level,
         created: o.created,

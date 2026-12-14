@@ -1,3 +1,4 @@
+import { profiles, profile, general, evidenceTopic } from './profiles';
 import { VoiceReport } from './VoiceReport';
 import { ReviewGuide, Preparation } from './ReviewGuide';
 import { adaptiveTarget, nextQuestion, reviewSignals } from './director';
@@ -129,7 +130,10 @@ function App() {
       turns: [],
       status: 'active',
       snapshot: {
-        opportunity: structuredClone(op),
+        opportunity: structuredClone({
+          ...op,
+          jobFunction: profile(op)?.[0] ?? general,
+        }),
         stories: structuredClone(
           stories.filter(
             (s) =>
@@ -585,6 +589,43 @@ function App() {
                         <Research op={op} save={saveOp} />
                       </section>
                       <aside className="contextpanel">
+                        <label>
+                          {zh ? '业务领域' : 'Business domain'}
+                          <select
+                            value={op.domain}
+                            onChange={(e) =>
+                              void saveOp({ ...op, domain: e.target.value })
+                            }
+                          >
+                            {Object.keys(domains).map((d) => (
+                              <option key={d}>{d}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          {zh ? '岗位职能' : 'Job function'}
+                          <select
+                            value={op.jobFunction ?? ''}
+                            onChange={(e) =>
+                              void saveOp({
+                                ...op,
+                                jobFunction: e.target.value || undefined,
+                              })
+                            }
+                          >
+                            <option value="">
+                              Auto ·{' '}
+                              {profile({
+                                ...op,
+                                jobFunction: undefined,
+                              })?.[0] ?? general}
+                            </option>
+                            {profiles.map((p) => (
+                              <option key={p[0]}>{p[0]}</option>
+                            ))}
+                            <option>{general}</option>
+                          </select>
+                        </label>
                         <Preparation op={op} stories={stories} zh={zh} />
                         <h3>{t('Preparation lens', '准备视角')}</h3>
                         <p>
@@ -1157,6 +1198,7 @@ function OpportunityForm({
 }: {
   save: (o: Opportunity) => Promise<void>;
 }) {
+  const [roleTitle, setRoleTitle] = useState('');
   return (
     <form
       onSubmit={async (e) => {
@@ -1169,6 +1211,7 @@ function OpportunityForm({
           role: String(f.get('role')),
           jd,
           resume: String(f.get('resume')),
+          jobFunction: String(f.get('jobFunction') || '') || undefined,
           domain: String(f.get('domain')),
           level: String(f.get('level')),
           created: Date.now(),
@@ -1192,14 +1235,15 @@ function OpportunityForm({
           Role / 岗位
           <input
             name="role"
+            onChange={(e) => setRoleTitle(e.target.value)}
             required
             maxLength={200}
             placeholder="Role title"
           />
         </label>
         <label>
-          Domain / 领域
-          <select name="domain">
+          Business domain / 业务领域
+          <select name="domain" defaultValue="General professional">
             {Object.keys(domains).map((x) => (
               <option key={x}>{x}</option>
             ))}
@@ -1215,6 +1259,20 @@ function OpportunityForm({
           </select>
         </label>
       </div>
+      <label>
+        Job function / 岗位职能
+        <select name="jobFunction">
+          <option value="">
+            Auto ·{' '}
+            {profiles.find((p) => p[1].test(roleTitle))?.[0] ??
+              '按职位及已确认 JD 建议'}
+          </option>
+          {profiles.map((p) => (
+            <option key={p[0]}>{p[0]}</option>
+          ))}
+          <option>{general}</option>
+        </select>
+      </label>
       <DocumentImport target="jd" />
       <label>
         Original job description / JD 原文
@@ -1640,7 +1698,15 @@ function SessionPanel({
     if (
       !gateway?.enabled ||
       !confirm(
-        consentText +
+        (evidenceTopic(cur.current.snapshot.opportunity, cur.current.focusId)
+          ? 'Includes the selected résumé topic only: ' +
+            evidenceTopic(
+              cur.current.snapshot.opportunity,
+              cur.current.focusId,
+            ) +
+            '. '
+          : '') +
+          consentText +
           'live audio, answers you explicitly send, and the last six turns on a fresh connection?',
       )
     )

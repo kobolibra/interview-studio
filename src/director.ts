@@ -1,3 +1,4 @@
+import { profile, evidenceTopic, profiles } from './profiles';
 import type { Interview, Turn } from './domain';
 
 type Pair = [string, string];
@@ -37,6 +38,22 @@ const domains: Record<string, Pair> = {
     'A client disputes a portfolio return. How would you reconcile cash flows, fees and the benchmark?',
     '客户质疑组合回报，你会如何核对现金流、费用与基准？',
   ],
+  'Securities services & custody': [
+    'A corporate action deadline conflicts with a late instruction. What is your first control?',
+    '公司行动指令迟到，临近截止时间，你先执行哪项控制？',
+  ],
+  'Wealth & private banking': [
+    'How would you handle a client request outside their risk profile?',
+    '客户要求购买超出其风险承受范围的产品，你如何处理？',
+  ],
+  'Markets & investment banking': [
+    'New material information arrives before pricing. What must change before proceeding?',
+    '定价前出现重大新信息，继续推进之前必须调整什么？',
+  ],
+  Insurance: [
+    'Claims experience changes unexpectedly. Which assumptions do you revisit?',
+    '赔付经验出现异常变化，你会重新审视哪些假设？',
+  ],
   'Strategy & management': [
     'A new segment looks attractive. What evidence would make you reject entry?',
     '新细分市场看似有吸引力，哪些证据会让你放弃进入？',
@@ -56,7 +73,44 @@ export function focusLine(i: Interview) {
 export function opening(i: Interview) {
   const zh = i.language === '中文',
     o = i.snapshot.opportunity;
-  const focus = focusLine(i)?.quote;
+  const focus =
+    focusLine(i)?.quote ??
+    o.requirements.find((r) => r.cvLine && evidenceTopic(o, r.id))?.quote ??
+    o.requirements.find(
+      (r) =>
+        r.confirmed &&
+        r.kind === 'explicit' &&
+        r.text === r.quote &&
+        o.jd.includes(r.quote),
+    )?.quote;
+  const family = profile(o);
+  const topic = evidenceTopic(o, i.focusId);
+  if (
+    !focus &&
+    family &&
+    ['Hiring Manager', 'Domain / Technical'].includes(i.round) &&
+    i.mode !== 'Story Rehearsal'
+  )
+    return family[zh ? 3 : 2];
+  if (focus && i.round === 'Hiring Manager' && i.mode !== 'Story Rehearsal') {
+    const prompt = topic
+      ? zh
+        ? '从「' +
+          topic.split(' · ')[1] +
+          '」到这项职责，你的哪些方法可以迁移，哪些需要调整？'
+        : 'Which parts of your ' +
+          topic.split(' · ')[0] +
+          ' approach would transfer here, and what would need to change?'
+      : family?.[zh ? 3 : 2];
+    if (prompt)
+      return (
+        (zh ? '岗位原文' : 'Role brief') +
+        ' · “' +
+        focus.slice(0, 240) +
+        '”\n' +
+        prompt
+      );
+  }
   const q: Pair =
     i.mode === 'Story Rehearsal'
       ? [
@@ -64,10 +118,12 @@ export function opening(i: Interview) {
           '你想复盘哪个事件？当时你承担了什么责任？',
         ]
       : i.round === 'Domain / Technical'
-        ? (domains[o.domain] ?? [
-            'How would you test a critical assumption before implementation?',
-            '落地之前你会如何验证关键假设？',
-          ])
+        ? family
+          ? [family[2], family[3]]
+          : (domains[o.domain] ?? [
+              'How would you test a critical assumption before implementation?',
+              '落地之前你会如何验证关键假设？',
+            ])
         : (rounds[i.round] ?? [
             'Tell me about an experience most relevant to this role. What were you personally responsible for?',
             '请介绍一段与岗位相关的经历，重点说明你的个人职责。',
@@ -180,6 +236,26 @@ export function nextQuestion(i: Interview, answer: string) {
         ? '在这个事件中，你个人承担的任务是什么？'
         : 'What task was yours personally in that situation?',
     );
+  const family = profile(i.snapshot.opportunity);
+  const topic = evidenceTopic(i.snapshot.opportunity, i.focusId);
+  if (topic && i.mode !== 'Story Rehearsal' && i.round !== 'Offer Discussion') {
+    const label = topic.split(' · ')[zh ? 1 : 0];
+    options.push(
+      zh
+        ? '在你选择的「' +
+            label +
+            '」经历中，哪项决定最能证明你能承担目标职责？'
+        : 'In the ' +
+            label +
+            ' example you selected, which decision best demonstrates readiness for this responsibility?',
+    );
+  }
+  if (
+    family &&
+    ['Domain / Technical', 'Hiring Manager', 'Case'].includes(i.round) &&
+    i.mode !== 'Story Rehearsal'
+  )
+    options.push(family[zh ? 5 : 4]);
   const order =
     i.pressure === 'Challenging'
       ? [5, 3, 2, 0, 1, 4]

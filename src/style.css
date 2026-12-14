@@ -1486,3 +1486,7 @@ button:disabled {
 .prepBrief blockquote{margin:12px 0;padding-left:12px;border-left:2px solid #609080}
 .coachHint{max-width:680px;margin:12px auto;padding:16px;background:var(--light);border-radius:12px}
 @media(max-width:680px){.reviewGuide{padding:16px}.signalRow{grid-template-columns:1fr;gap:4px}.nextProbe{font-size:18px}.setup select{max-width:100%}}
+
+.contextpanel select,.evidence-link select,.setup select,dialog select{width:100%;min-width:0;max-width:100%;text-overflow:ellipsis}
+.contextpanel label{min-width:0;display:block;margin-bottom:16px}
+.contextpanel,.requirement,.evidence-link,.setup{min-width:0;overflow-wrap:anywhere}

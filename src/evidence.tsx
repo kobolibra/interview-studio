@@ -1,3 +1,4 @@
+import { profile, profiles } from './profiles';
 import { resumeClues } from './director';
 import { verifyAssessment } from './assessment';
 import type { Interview, Opportunity, Story } from './domain';
@@ -46,6 +47,52 @@ export function EvidenceLink({
           ))}
         </select>
       </label>
+      {op.resume.trim() && (
+        <label>
+          {zh
+            ? '选择已核实的简历原句（可选）'
+            : 'Verified résumé line (optional)'}
+          <select
+            value={req.cvLine ?? ''}
+            onChange={(e) =>
+              void save({
+                ...op,
+                requirements: op.requirements.map((r) =>
+                  r.id === id
+                    ? { ...r, cvLine: e.target.value || undefined }
+                    : r,
+                ),
+              })
+            }
+          >
+            <option value="">No résumé context / 不使用简历</option>
+            {[
+              ...new Set(
+                op.resume
+                  .split(/\r?\n/)
+                  .map((s) => s.trim())
+                  .filter((s) => s && s.length <= 1000),
+              ),
+            ].map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+          {req.cvLine && (
+            <small>
+              {zh ? '训练主题' : 'Practice topic'} ·{' '}
+              {profiles.find((p) => p[1].test(req.cvLine!))?.[0] ??
+                (zh
+                  ? '未匹配，使用岗位问题'
+                  : 'No match, using role questions')}
+            </small>
+          )}
+          <small>
+            {zh
+              ? '仅使用主题，简历原句保留在本地。'
+              : 'Only the topic is used. The original line stays local.'}
+          </small>
+        </label>
+      )}
       {!selected && clues.length > 0 && (
         <details>
           <summary>
@@ -96,6 +143,7 @@ export function Comparisons({
           i.focusId,
           i.snapshot.opportunity.level,
           i.snapshot.opportunity.domain,
+          profile(i.snapshot.opportunity)?.[0],
           i.minutes,
           i.snapshot.opportunity.requirements.find(
             (r) => r.id === item.requirementId,
