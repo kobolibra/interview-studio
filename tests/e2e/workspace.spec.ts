@@ -13,23 +13,24 @@ test('local preparation, practice, review and persistence', async ({
     fullPage: true,
   });
   await page
-    .getByRole('button', { name: 'Add opportunity', exact: true })
+    .getByRole('button', { name: 'Prepare interview', exact: true })
     .click();
-  await page.getByLabel('Company / 公司').fill('Benchmark Bank');
-  await page.getByLabel('Role / 岗位').fill('Transaction Banking Manager');
+  await page.getByLabel('Company').fill('Benchmark Bank');
+  await page.getByLabel('Role').fill('Transaction Banking Manager');
   await page
-    .getByLabel('Original job description / JD 原文')
+    .getByLabel('Original job description')
     .fill(
       'Lead cash management solutions for corporate clients.\nManage risk and cross-functional delivery.',
     );
   await page
-    .getByLabel('Resume / 简历')
+    .getByLabel('Resume')
     .fill(
       'Synthetic benchmark fixture. Led a reconciliation improvement project.',
     );
   await page
-    .getByRole('button', { name: 'Create preparation file', exact: true })
+    .getByRole('button', { name: 'Continue to setup', exact: true })
     .click();
+  await page.getByRole('button', { name: /^Opportunities/ }).click();
   await expect(
     page.getByRole('heading', { name: 'Transaction Banking Manager' }),
   ).toBeVisible();
@@ -43,7 +44,9 @@ test('local preparation, practice, review and persistence', async ({
     .getByRole('button', { name: 'Set up interview', exact: true })
     .click();
   await page.getByLabel('Practice focus').selectOption({ index: 1 });
-  await page.getByRole('button', { name: 'Enter session' }).click();
+  await page
+    .getByRole('button', { name: 'Practise without an AI plan' })
+    .click();
   await page.getByRole('button', { name: 'Use offline text' }).click();
   await page
     .getByLabel('Your response')
@@ -109,18 +112,15 @@ test('locked mic, paused session reload and individual question replay', async (
 }) => {
   await page.goto('/');
   await page
-    .getByRole('button', { name: 'Add opportunity', exact: true })
+    .getByRole('button', { name: 'Prepare interview', exact: true })
     .click();
-  await page.getByLabel('Company / 公司').fill('Synthetic');
-  await page.getByLabel('Role / 岗位').fill('Manager');
+  await page.getByLabel('Company').fill('Synthetic');
+  await page.getByLabel('Role').fill('Manager');
+  await page.getByLabel('Original job description').fill('Manage risk');
+  await page.getByRole('button', { name: 'Continue to setup' }).click();
   await page
-    .getByLabel('Original job description / JD 原文')
-    .fill('Manage risk');
-  await page.getByRole('button', { name: 'Create preparation file' }).click();
-  await page
-    .getByRole('button', { name: 'Set up interview', exact: true })
+    .getByRole('button', { name: 'Practise without an AI plan' })
     .click();
-  await page.getByRole('button', { name: 'Enter session' }).click();
   await expect(
     page.getByRole('button', { name: 'Start live voice' }),
   ).toBeDisabled();
@@ -145,7 +145,7 @@ test('locked mic, paused session reload and individual question replay', async (
   await page.getByText('End & review').click();
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   await expect(
-    page.getByRole('button', { name: 'Enter session' }),
+    page.getByRole('button', { name: 'Practise without an AI plan' }),
   ).toBeVisible();
   await expect(page.getByText('Saved session')).toHaveCount(0);
 });
@@ -222,18 +222,20 @@ test('same industry, distinct job function and selected résumé evidence', asyn
 }, info) => {
   await page.goto('/');
   await page
-    .getByRole('button', { name: 'Add opportunity', exact: true })
+    .getByRole('button', { name: 'Prepare interview', exact: true })
     .click();
-  await page.getByLabel('Company / 公司').fill('Fixture Bank');
-  await page.getByLabel('Role / 岗位').fill('Client Service Executive');
+  await page.getByLabel('Company').fill('Fixture Bank');
+  await page.getByLabel('Role').fill('Client Service Executive');
+  await page.getByText(/Domain and job function/).click();
   await page
     .getByLabel('Business domain')
     .selectOption('Securities services & custody');
   await page
     .getByLabel('Original job description')
     .fill('Own client escalation and service delivery.');
-  await page.getByLabel('Resume / 简历').fill('KYC case 12345');
-  await page.getByRole('button', { name: 'Create preparation file' }).click();
+  await page.getByLabel('Resume').fill('KYC case 12345');
+  await page.getByRole('button', { name: 'Continue to setup' }).click();
+  await page.getByRole('button', { name: /^Opportunities/ }).click();
   await page.getByRole('checkbox').first().check();
   await page.getByLabel('Verified résumé line').selectOption({ index: 1 });
   await expect(
@@ -251,7 +253,9 @@ test('same industry, distinct job function and selected résumé evidence', asyn
   await page
     .getByRole('button', { name: 'Set up interview', exact: true })
     .click();
-  await page.getByRole('button', { name: 'Enter session' }).click();
+  await page
+    .getByRole('button', { name: 'Practise without an AI plan' })
+    .click();
   await page.getByText('Use offline text').click();
   await expect(page.locator('.transcript')).toContainText('Financial crime');
   await expect(page.locator('.transcript')).not.toContainText('12345');
@@ -262,20 +266,23 @@ test('role-specific review links source to practice and overview', async ({
 }, info) => {
   await page.goto('/');
   await page
-    .getByRole('button', { name: 'Add opportunity', exact: true })
+    .getByRole('button', { name: 'Prepare interview', exact: true })
     .click();
-  await page.getByLabel('Company / 公司').fill('Example Bank');
-  await page.getByLabel('Role / 岗位').fill('Senior Relationship Manager, FIG');
+  await page.getByLabel('Company').fill('Example Bank');
+  await page.getByLabel('Role').fill('Senior Relationship Manager, FIG');
   await page
     .getByLabel('Original job description')
     .fill('Develop institutional client relationships.');
-  await page.getByRole('button', { name: 'Create preparation file' }).click();
+  await page.getByRole('button', { name: 'Continue to setup' }).click();
+  await page.getByRole('button', { name: /^Opportunities/ }).click();
   await page.getByRole('checkbox').first().check();
   await page
     .getByRole('button', { name: 'Set up interview', exact: true })
     .click();
   await page.getByLabel('Feedback language').selectOption('English');
-  await page.getByRole('button', { name: 'Enter session' }).click();
+  await page
+    .getByRole('button', { name: 'Practise without an AI plan' })
+    .click();
   await page.getByText('Use offline text').click();
   await page
     .getByLabel('Your response')
@@ -297,4 +304,63 @@ test('role-specific review links source to practice and overview', async ({
   await expect(page.locator('.transcript')).toContainText(
     'personally originate',
   );
+});
+
+test('one role editor keeps historical snapshots and invalidates stale evidence', async ({
+  page,
+}, info) => {
+  await page.goto('/');
+  const click = (name: string | RegExp) =>
+    page.getByRole('button', { name, exact: typeof name === 'string' }).click();
+  await click('Opportunities');
+  await expect(page.getByRole('button', { name: 'New role' })).toHaveCount(1);
+  await expect(
+    page.getByText(/Add opportunity|Create preparation file/),
+  ).toHaveCount(0);
+  await click('New role');
+  await page.locator('[name=company]').fill('Fixture');
+  await page.locator('[name=role]').fill('Custody lead');
+  await page.locator('[name=jd]').fill('Own onboarding.\nCoordinate KYC.');
+  await page.locator('[name=resume]').fill('Managed client migrations.');
+  await click('Continue to setup');
+  await click(/^Opportunities/);
+  await page.getByRole('checkbox').first().check();
+  await page.getByLabel('Verified résumé line').selectOption({ index: 1 });
+  await click('Set up interview');
+  await click('Practise without an AI plan');
+  await click('Save & leave');
+  await click('Edit materials');
+  await page
+    .locator('[name=jd]')
+    .fill('Own onboarding.\nLead implementations.');
+  await page.locator('[name=resume]').fill('Led change.');
+  await click('Continue to setup');
+  await expect(
+    page.locator('.setup select').first().locator('option'),
+  ).toHaveCount(1);
+  await click(/^Opportunities/);
+  await expect(page.getByRole('checkbox').first()).toBeChecked();
+  await expect(page.getByLabel('Verified résumé line')).toHaveValue('');
+  await expect(page.getByRole('checkbox').nth(1)).not.toBeChecked();
+  const records = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const r = indexedDB.open('next-journey-interview-studio');
+      r.onsuccess = () => resolve(r.result);
+    });
+    const snapshot = await new Promise<any[]>((resolve) => {
+      const r = db.transaction('sessions').objectStore('sessions').getAll();
+      r.onsuccess = () => resolve(r.result);
+    });
+    db.close();
+    return snapshot.map((s) => s.snapshot.opportunity.resume);
+  });
+  expect(records).toEqual(['Managed client migrations.']);
+  await click('New role');
+  await page.locator('[name=role]').fill('Different role');
+  page.once('dialog', (d) => d.dismiss());
+  await click('Cancel');
+  await expect(page.locator('[name=role]')).toHaveValue('Different role');
+  page.once('dialog', (d) => d.accept());
+  await click('Cancel');
+  await expect(page.locator('.dossier')).toContainText('Custody lead');
 });

@@ -68,14 +68,15 @@ const nav = [
   ['Knowledge', Library],
 ] as const;
 function App() {
-  const [quick, setQuick] = useState(false),
+  const [editor, setEditor] = useState<Opportunity | 'new' | null>(null),
+    dirty = useRef(false),
     [planning, setPlanning] = useState<Interview | null>(null),
     [page, setPage] = useState('Overview'),
     [ops, setOps] = useState<Opportunity[]>([]),
     [stories, setStories] = useState<Story[]>([]),
     [sessions, setSessions] = useState<Interview[]>([]),
     [selected, setSelected] = useState<string>(''),
-    [modal, setModal] = useState<'opportunity' | 'story' | null>(null),
+    [modal, setModal] = useState<'story' | null>(null),
     [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
     [locale, setLocale] = useState(
@@ -90,7 +91,7 @@ function App() {
   }, [zh]);
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [page, active?.id, report?.id]);
+  }, [page, editor, ops.length, active?.id, report?.id]);
   const t = (en: string, cn: string) => (zh ? cn : en);
   const refresh = async () => {
     setOps(await db.opportunities.orderBy('created').reverse().toArray());
@@ -109,22 +110,31 @@ function App() {
       .includes(filter.trim().toLowerCase()),
   );
   const op = ops.find((o) => o.id === selected) || ops[0];
-  async function saveOp(o: Opportunity) {
+  function applyRole(o: Opportunity) {
     setOps((prev) =>
       prev.some((x) => x.id === o.id)
         ? prev.map((x) => (x.id === o.id ? o : x))
         : [o, ...prev],
     );
     setSelected(o.id);
+  }
+  async function saveOp(o: Opportunity, editorSubmit = false) {
+    // Controlled evidence fields must reflect each input event synchronously.
+    if (!editorSubmit) applyRole(o);
     try {
       await db.opportunities.put(o);
     } catch {
       setError(
-        'Could not save your changes. Please export a backup and check storage.',
+        t(
+          'Could not save your changes. Check browser storage.',
+          '保存失败，请检查浏览器存储空间。',
+        ),
       );
-      await refresh();
+      if (!editorSubmit) await refresh();
+      window.scrollTo(0, 0);
       return false;
     }
+    if (editorSubmit) applyRole(o);
     return true;
   }
   async function start(
@@ -193,7 +203,32 @@ function App() {
     await db.sessions.put(i);
     setSessions((prev) => prev.map((x) => (x.id === i.id ? i : x)));
   }
+  const editing = !active && (!!editor || !op);
+  const discard = () =>
+    !dirty.current ||
+    confirm(t('Discard unsaved changes?', '放弃尚未保存的修改？'));
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (dirty.current) {
+        e.preventDefault();
+        e.returnValue = true;
+      }
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, []);
+  const origin = useRef('Overview');
+  const beginRole = (role?: Opportunity) => {
+    origin.current = page;
+    setPage('Studio');
+    setEditor(role ?? 'new');
+    setNotice('');
+  };
   const go = (p: string) => {
+    if (page === 'Studio' && editing && p === 'Studio') return;
+    if (!discard()) return;
+    dirty.current = false;
+    setEditor(null);
     if (active && page === 'Studio' && p !== 'Studio') {
       setNotice(
         t(
@@ -371,14 +406,8 @@ function App() {
                 if (details) go('Opportunities');
               }}
               open={openSession}
-              add={() => setModal('opportunity')}
-              start={() => {
-                if (op) go('Studio');
-                else {
-                  setQuick(true);
-                  setModal('opportunity');
-                }
-              }}
+              add={() => beginRole()}
+              start={() => go('Studio')}
             />
           )}
           {page === 'Opportunities' && (
@@ -390,28 +419,24 @@ function App() {
                   '按岗位管理职位原文、投递简历和面试记录。',
                 )}
                 action={
-                  <button
-                    className="primary"
-                    onClick={() => setModal('opportunity')}
-                  >
-                    <Plus size={17} />
-                    {t('Add opportunity', '添加岗位')}
-                  </button>
+                  ops.length > 0 && (
+                    <button className="primary" onClick={() => beginRole()}>
+                      <Plus size={17} />
+                      {t('New role', '新建岗位')}
+                    </button>
+                  )
                 }
               />
               {!ops.length ? (
                 <Empty
                   icon={<BriefcaseBusiness />}
-                  title={t(
-                    'Start with the original brief',
-                    '从原始岗位描述开始',
-                  )}
+                  title={t('No saved roles yet', '还没有保存的岗位')}
                   text={t(
-                    'Your JD, resume and research stay separate from shared career knowledge.',
-                    'JD、简历与公司研究按岗位独立管理。',
+                    'Add a job description once, then reuse it for different interview rounds.',
+                    '填写一次职位描述，就可以用同一份材料练习不同轮次。',
                   )}
-                  action={() => setModal('opportunity')}
-                  label={t('Create preparation file', '创建准备档案')}
+                  action={() => beginRole()}
+                  label={t('New role', '新建岗位')}
                 />
               ) : (
                 <>
@@ -428,6 +453,7 @@ function App() {
                   </div>
                   {op && (
                     <Dossier
+                      edit={() => beginRole(op)}
                       op={op}
                       t={t}
                       sessions={sessions}
@@ -577,7 +603,7 @@ function App() {
                             if (
                               confirm(
                                 t(
-                                  'Delete this opportunity? Historical session snapshots remain.',
+                                  'Delete this role? Historical session snapshots remain.',
                                   '删除此岗位？历史训练快照仍会保留。',
                                 ),
                               )
@@ -588,7 +614,7 @@ function App() {
                           }}
                         >
                           <Trash2 size={16} />
-                          {t('Delete opportunity', '删除岗位')}
+                          {t('Delete role', '删除岗位')}
                         </button>
                       </aside>
                     </div>
@@ -600,20 +626,38 @@ function App() {
           {page === 'Studio' && (
             <>
               <PageHead
-                title={t('The studio', '训练室')}
-                description={t(
+                title={
+                  active
+                    ? t('The studio', '训练室')
+                    : editing
+                      ? editor && editor !== 'new'
+                        ? t('Edit materials', '编辑材料')
+                        : t('Prepare your interview', '准备面试')
+                      : t('Interview setup', '面试设置')
+                }
+                description={
                   active
                     ? t(
                         'Your session is saved on this device.',
                         '本场训练保存在当前设备。',
                       )
-                    : 'Choose your interview format, then review what you share.',
-                  active
-                    ? '本场训练保存在当前设备。'
-                    : '选择面试形式，核对发送材料，再开始训练。',
-                )}
+                    : editing
+                      ? t(
+                          'Start with the job description. You can also import PDF, DOCX or TXT files.',
+                          '先填写职位描述。支持导入 PDF、DOCX 或 TXT 文件。',
+                        )
+                      : guest
+                        ? t(
+                            'Choose how to practise in text on this device.',
+                            '设置本机文字练习。',
+                          )
+                        : t(
+                            'Choose a format, then review what you share.',
+                            '选择面试形式，核对发送材料。',
+                          )
+                }
               />
-              {ops.length > 0 && <Steps step={active ? 2 : 1} t={t} />}
+              <Steps step={active ? 2 : editing ? 0 : 1} t={t} />
               {planning && (
                 <DesignPanel
                   key={planning.id}
@@ -646,51 +690,69 @@ function App() {
                     setPage('Performance');
                   }}
                 />
-              ) : !ops.length ? (
-                <Empty
-                  icon={<AudioLines />}
-                  title={t(
-                    'Give your practice a direction',
-                    '给训练一个明确方向',
-                  )}
-                  text={t(
-                    'Create an opportunity first so every session has a grounded context.',
-                    '先添加岗位，让每次训练都基于真实资料。',
-                  )}
-                  action={() => {
-                    setQuick(true);
-                    setModal('opportunity');
-                  }}
-                  label={t('Add opportunity', '添加岗位')}
-                />
               ) : (
                 <>
-                  <Setup
-                    t={t}
-                    ops={ops}
-                    selected={op?.id || ''}
-                    select={setSelected}
-                    start={start}
-                  />
-                  {sessions
-                    .filter((s) => s.status !== 'ended')
-                    .map((s) => (
-                      <div className="resume" key={s.id}>
-                        <div>
-                          <strong>
-                            {t('Saved session', '已保存训练')} ·{' '}
-                            {s.snapshot.opportunity.role}
-                          </strong>
-                          <small>
-                            {new Date(s.created).toLocaleString()} ·{' '}
-                            {s.turns.length} turns
-                          </small>
-                        </div>
-                        <button onClick={() => setActive(s)}>
-                          {t('Resume', '恢复')}
-                        </button>
-                      </div>
-                    ))}
+                  {editing && (
+                    <RoleEditor
+                      zh={zh}
+                      initial={
+                        editor === 'new' ? undefined : (editor ?? undefined)
+                      }
+                      prior={ops}
+                      changed={() => {
+                        dirty.current = true;
+                      }}
+                      cancel={() => {
+                        if (discard()) {
+                          dirty.current = false;
+                          setEditor(null);
+                          setPage(editor ? origin.current : 'Overview');
+                        }
+                      }}
+                      save={async (o) => {
+                        if (await saveOp(o, true)) {
+                          dirty.current = false;
+                          setEditor(null);
+                        }
+                      }}
+                    />
+                  )}
+                  {op && (
+                    <div hidden={editing}>
+                      <Setup
+                        key={op.id}
+                        edit={() => beginRole(op)}
+                        add={() => beginRole()}
+                        t={t}
+                        ops={ops}
+                        selected={op?.id || ''}
+                        select={setSelected}
+                        start={start}
+                      />
+                      {sessions
+                        .filter(
+                          (s) =>
+                            s.status !== 'ended' && s.opportunityId === op?.id,
+                        )
+                        .map((s) => (
+                          <div className="resume" key={s.id}>
+                            <div>
+                              <strong>
+                                {t('Saved session', '已保存训练')} ·{' '}
+                                {s.snapshot.opportunity.role}
+                              </strong>
+                              <small>
+                                {new Date(s.created).toLocaleString()} ·{' '}
+                                {s.turns.length} turns
+                              </small>
+                            </div>
+                            <button onClick={() => setActive(s)}>
+                              {t('Resume', '恢复')}
+                            </button>
+                          </div>
+                        ))}
+                    </div>
+                  )}
                 </>
               )}
             </>
@@ -794,10 +856,15 @@ function App() {
                   '积累真实做过的事，让每次表达都有据可依。',
                 )}
                 action={
-                  <button className="primary" onClick={() => setModal('story')}>
-                    <Plus size={17} />
-                    {t('Add a story', '添加经历')}
-                  </button>
+                  stories.length > 0 && (
+                    <button
+                      className="primary"
+                      onClick={() => setModal('story')}
+                    >
+                      <Plus size={17} />
+                      {t('Add a story', '添加经历')}
+                    </button>
+                  )
                 }
               />
               {stories.length > 0 && (
@@ -900,7 +967,7 @@ function App() {
                     '记录情境、行动、结果与反思，注明来源，确认后可关联岗位，经历库只保留在本地。',
                   )}
                   action={() => setModal('story')}
-                  label={t('Capture your first story', '记录第一段经历')}
+                  label={t('Add a story', '添加经历')}
                 />
               )}
             </>
@@ -1045,37 +1112,16 @@ function App() {
       </div>
       {modal && (
         <Modal
-          title={
-            modal === 'opportunity'
-              ? t('New opportunity', '新目标岗位')
-              : t('Capture an experience', '记录真实经历')
-          }
-          close={() => {
-            setModal(null);
-            setQuick(false);
-          }}
+          title={t('Capture an experience', '记录真实经历')}
+          close={() => setModal(null)}
         >
-          {modal === 'opportunity' ? (
-            <OpportunityForm
-              prior={ops}
-              quick={quick}
-              zh={zh}
-              save={async (o) => {
-                if (!(await saveOp(o))) return;
-                setModal(null);
-                setQuick(false);
-                setPage(quick ? 'Studio' : 'Opportunities');
-              }}
-            />
-          ) : (
-            <StoryForm
-              save={async (s) => {
-                await db.stories.put(s);
-                await refresh();
-                setModal(null);
-              }}
-            />
-          )}
+          <StoryForm
+            save={async (s) => {
+              await db.stories.put(s);
+              await refresh();
+              setModal(null);
+            }}
+          />
         </Modal>
       )}
     </div>
@@ -1154,78 +1200,119 @@ function Modal({
     </dialog>
   );
 }
-function OpportunityForm({
-  quick,
+function RoleEditor({
+  initial,
   zh,
   save,
   prior,
+  cancel,
+  changed,
 }: {
+  initial?: Opportunity;
   prior: Opportunity[];
-  quick: boolean;
   zh: boolean;
   save: (o: Opportunity) => Promise<void>;
+  cancel: () => void;
+  changed: () => void;
 }) {
-  const [roleTitle, setRoleTitle] = useState('');
+  const [roleTitle, setRoleTitle] = useState(initial?.role ?? ''),
+    [busy, setBusy] = useState(false),
+    [reading, setReading] = useState(0);
+  const t = (a: string, b: string) => (zh ? b : a);
+  const others = prior.filter((o) => o.resume && o.id !== initial?.id);
+  const importProps = {
+    zh,
+    changed,
+    loading: (delta: number) => setReading((n) => n + delta),
+  };
   return (
     <form
+      className="roleEditor"
+      onChange={changed}
       onSubmit={async (e) => {
         e.preventDefault();
+        if (busy || reading) return;
         const f = new FormData(e.currentTarget);
-        const jd = String(f.get('jd'));
-        await save({
-          id: uid(),
-          company: String(f.get('company')),
-          role: String(f.get('role')),
-          jd,
-          resume: String(f.get('resume')),
-          jobFunction: String(f.get('jobFunction') || '') || undefined,
-          domain: String(f.get('domain') || 'General professional'),
-          level: String(f.get('level')),
-          created: Date.now(),
-          requirements: extractRequirements(jd),
-          sources: [],
-        });
+        const value = (name: string) => String(f.get(name) ?? '');
+        for (const name of ['company', 'role', 'jd', 'resume']) {
+          const field = e.currentTarget.elements.namedItem(name) as
+            HTMLInputElement | HTMLTextAreaElement;
+          if (
+            (field.required && !field.value.trim()) ||
+            field.value.length > field.maxLength
+          ) {
+            field.setCustomValidity(
+              t(
+                'Check the content and length of this field.',
+                '请核对内容和长度。',
+              ),
+            );
+            field.reportValidity();
+            field.oninput = () => field.setCustomValidity('');
+            return;
+          }
+        }
+        const jd = value('jd'),
+          resume = value('resume');
+        const old = new Map(initial?.requirements.map((r) => [r.quote, r]));
+        const requirements = (
+          jd === initial?.jd
+            ? initial.requirements
+            : extractRequirements(jd).map((r) => {
+                const prev = old.get(r.quote);
+                return prev?.kind === 'explicit' ? prev : r;
+              })
+        ).map((r) =>
+          'cvLine' in r && r.cvLine && resume !== initial?.resume
+            ? { ...r, cvLine: undefined }
+            : r,
+        );
+        setBusy(true);
+        try {
+          await save({
+            id: initial?.id ?? uid(),
+            company: value('company').trim(),
+            role: value('role').trim(),
+            jd,
+            resume,
+            jobFunction: value('jobFunction') || undefined,
+            domain: value('domain'),
+            level: value('level'),
+            created: initial?.created ?? Date.now(),
+            requirements,
+            sources: initial?.sources ?? [],
+          });
+        } finally {
+          setBusy(false);
+        }
       }}
     >
-      {quick && <Steps step={0} t={(a, b) => (zh ? b : a)} />}
-      <div className="formgrid">
+      <div className="roleMeta">
         <label>
-          Company / 公司
+          {t('Company', '公司')}
           <input
             name="company"
+            defaultValue={initial?.company}
             required
             maxLength={200}
-            placeholder="Company name"
+            placeholder={t('Company name', '公司名称')}
             autoFocus
           />
         </label>
         <label>
-          Role / 岗位
+          {t('Role', '岗位')}
           <input
             name="role"
+            defaultValue={initial?.role}
             onChange={(e) => setRoleTitle(e.target.value)}
             required
             maxLength={200}
-            placeholder="Role title"
+            placeholder={t('Job title', '职位名称')}
           />
         </label>
-        {!quick && (
-          <label>
-            Business domain / 业务领域
-            <select name="domain" defaultValue="General professional">
-              {Object.keys(domains).map((x) => (
-                <option key={x} value={x}>
-                  {x === 'General professional'
-                    ? 'General professional · AI infers domain from JD in design'
-                    : x}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
         <label>
-          Seniority / 职级
-          <select name="level">
+          {t('Seniority', '职级')}
+          <select name="level" defaultValue={initial?.level}>
             <option value="Individual contributor">
               {zh ? '独立贡献者' : 'Individual contributor'}
             </option>
@@ -1237,97 +1324,145 @@ function OpportunityForm({
           </select>
         </label>
       </div>
-      {!quick && (
-        <label>
-          Job function / 岗位职能
-          <select name="jobFunction">
-            <option value="">
-              Auto ·{' '}
-              {profiles.find((p) => p[1].test(roleTitle))?.[0] ??
-                '按职位及已确认 JD 建议'}
-            </option>
-            {profiles.map((p) => (
-              <option key={p[0]}>{p[0]}</option>
-            ))}
-            <option>{general}</option>
-          </select>
-        </label>
-      )}
-      <DocumentImport target="jd" />
-      <label>
-        Original job description / JD 原文
-        <textarea
-          name="jd"
-          rows={6}
-          maxLength={60000}
-          required
-          placeholder={
-            zh
-              ? '粘贴职位描述原文。'
-              : 'Paste the original job description. Keep the source wording.'
-          }
-        />
-      </label>
-      {prior.some((x) => x.resume) && (
-        <label>
-          Copy a résumé snapshot / 复用投递版本
-          <select
-            defaultValue=""
-            onChange={(e) => {
-              const entry = prior.find((x) => x.id === e.target.value);
-              const target = e.target.form?.elements.namedItem(
-                'resume',
-              ) as HTMLTextAreaElement;
-              if (
-                entry &&
-                target &&
-                (!target.value ||
-                  confirm('Replace this draft with the selected résumé?'))
-              )
-                target.value = entry.resume;
-              e.target.value = '';
-            }}
-          >
-            <option value="">Choose a previous application</option>
-            {prior
-              .filter((x) => x.resume)
-              .map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.role} · {x.company} ·{' '}
-                  {new Date(x.created).toLocaleString()}
+      <div className="roleDocs">
+        <div>
+          <DocumentImport target="jd" {...importProps} />
+          <label>
+            {t('Original job description', 'JD 原文')}
+            <textarea
+              name="jd"
+              defaultValue={initial?.jd}
+              rows={6}
+              maxLength={60000}
+              required
+              placeholder={
+                zh
+                  ? '粘贴职位描述原文。'
+                  : 'Paste the original job description. Keep the source wording.'
+              }
+            />
+          </label>
+        </div>
+        <div>
+          <DocumentImport target="resume" {...importProps} />
+          <label>
+            {t('Resume', '简历')} · {t('Optional', '选填')}
+            <textarea
+              name="resume"
+              defaultValue={initial?.resume}
+              rows={6}
+              maxLength={60000}
+              placeholder={t(
+                'Paste your résumé without confidential details.',
+                '粘贴简历，请移除敏感信息。',
+              )}
+            />
+          </label>
+          {others.length > 0 && (
+            <label>
+              {t('Copy a résumé snapshot', '复用投递版本')}
+              <select
+                defaultValue=""
+                onChange={(e) => {
+                  const entry = prior.find((x) => x.id === e.target.value);
+                  const target = e.target.form?.elements.namedItem(
+                    'resume',
+                  ) as HTMLTextAreaElement;
+                  if (
+                    entry &&
+                    target &&
+                    (!target.value ||
+                      confirm(
+                        t(
+                          'Replace this draft with the selected résumé?',
+                          '用选择的简历替换当前内容？',
+                        ),
+                      ))
+                  ) {
+                    target.value = entry.resume;
+                    target.setCustomValidity('');
+                    changed();
+                  }
+                  e.target.value = '';
+                }}
+              >
+                <option value="">
+                  {t('Choose a saved role', '选择已保存的岗位')}
+                </option>
+                {others.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.role} · {x.company} ·{' '}
+                    {new Date(x.created).toLocaleString()}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      </div>
+      <details>
+        <summary>
+          {t('Domain and job function · Optional', '业务领域与岗位职能 · 选填')}
+        </summary>
+        <div className="formgrid">
+          <label>
+            {t('Business domain', '业务领域')}
+            <select
+              name="domain"
+              defaultValue={initial?.domain ?? 'General professional'}
+            >
+              {Object.keys(domains).map((x) => (
+                <option key={x} value={x}>
+                  {x === 'General professional'
+                    ? t('General professional', '通用')
+                    : x}
                 </option>
               ))}
-          </select>
-        </label>
+            </select>
+          </label>
+          <label>
+            {t('Job function', '岗位职能')}
+            <select name="jobFunction" defaultValue={initial?.jobFunction}>
+              <option value="">
+                Auto ·{' '}
+                {profiles.find((p) => p[1].test(roleTitle))?.[0] ??
+                  t(
+                    'From job title and confirmed requirements',
+                    '按职位及已确认 JD 建议',
+                  )}
+              </option>
+              {profiles.map((p) => (
+                <option key={p[0]}>{p[0]}</option>
+              ))}
+              <option>{general}</option>
+            </select>
+          </label>
+        </div>
+      </details>
+      {initial && (
+        <p className="muted">
+          {t(
+            'Past interviews keep their original materials. Changed JD lines need confirmation again. Replacing your résumé clears its evidence links.',
+            '历史面试保留原始材料。改动的 JD 条目需重新确认，更换简历会清除简历证据关联。',
+          )}
+        </p>
       )}
-      <DocumentImport target="resume" />
-      <label>
-        Resume / 简历
-        <textarea
-          name="resume"
-          rows={4}
-          maxLength={60000}
-          placeholder={
-            zh
-              ? '可粘贴完整简历。请去除客户、账号、交易和内部信息。'
-              : 'Paste your résumé. Remove confidential client, account and transaction details.'
-          }
-        />
-      </label>
-      <p className="muted">
-        {zh
-          ? '仅保存在当前设备。创建档案时不会发送给 AI。'
-          : 'Saved on this device. Creating a file does not share it with AI.'}
-      </p>
-      <button className="primary" type="submit">
-        {quick
-          ? zh
-            ? '保存并设置面试'
-            : 'Save & set up interview'
-          : zh
-            ? '创建准备档案'
-            : 'Create preparation file'}
-      </button>
+      <div className="roleFooter">
+        <small>
+          {t(
+            'Saved in this browser only. Nothing is sent to AI here.',
+            '仅保存在当前浏览器，此步骤不会发送给 AI。',
+          )}
+        </small>
+        <button type="button" disabled={busy} onClick={cancel}>
+          {t('Cancel', '取消')}
+        </button>
+        <button className="primary" disabled={busy || !!reading}>
+          {busy
+            ? t('Saving…', '保存中…')
+            : t('Continue to setup', '继续设置面试')}
+        </button>
+      </div>
     </form>
   );
 }
@@ -1459,12 +1594,16 @@ function Research({
   );
 }
 function Setup({
+  edit,
+  add,
   t,
   ops,
   selected,
   select,
   start,
 }: {
+  edit: () => void;
+  add: () => void;
   ops: Opportunity[];
   selected: string;
   select: (id: string) => void;
@@ -1495,10 +1634,8 @@ function Setup({
           );
         }}
       >
-        <span className="eyebrow">{t('INTERVIEW PLAN', '面试方案')}</span>
-        <h2>{t('Set up your interview', '设置本场面试')}</h2>
         <label>
-          {t('Opportunity', '目标岗位')}
+          {t('Role', '目标岗位')}
           <select value={selected} onChange={(e) => select(e.target.value)}>
             {ops.map((o) => (
               <option key={o.id} value={o.id}>
@@ -1507,10 +1644,18 @@ function Setup({
             ))}
           </select>
         </label>
+        <div className="editLinks">
+          <button type="button" onClick={edit}>
+            {t('Edit materials', '编辑材料')}
+          </button>
+          <button type="button" onClick={add}>
+            + {t('New role', '新建岗位')}
+          </button>
+        </div>
         <label>
-          Practice focus / 训练重点
+          {t('Practice focus', '训练重点')}
           <select key={selected} name="focusId">
-            <option value="">Whole role / 岗位全貌</option>
+            <option value="">{t('Whole role', '岗位全貌')}</option>
             {ops
               .find((o) => o.id === selected)
               ?.requirements.filter((r) => r.confirmed && r.kind === 'explicit')
@@ -1563,8 +1708,8 @@ function Setup({
                   {t(
                     x,
                     [
-                      '招聘初筛',
                       '用人经理',
+                      '招聘初筛',
                       '行为与胜任力',
                       '专业与技术',
                       '案例分析',
@@ -1623,8 +1768,8 @@ function Setup({
         <p className="choiceNote">
           {guest
             ? t(
-                'Sign in to design a personalized interview. Local rehearsal uses rules on this device.',
-                '登录可定制 AI 面试。本地练习使用设备上的规则。',
+                'Text practice uses local questions. For a specific JD excerpt, confirm it under Opportunities first.',
+                '文字练习使用本地题目。要练习某条 JD 要求，先到「目标岗位」勾选确认。',
               )
             : gateway?.text
               ? t(
@@ -1644,10 +1789,9 @@ function Setup({
           value="basic"
         >
           <AudioLines size={17} />
-          {t('Enter session', '进入训练')} ·{' '}
           {guest
-            ? t('Offline text', '本地文字')
-            : t('Without AI plan', '不生成 AI 方案')}
+            ? t('Start text practice', '开始文字练习')
+            : t('Practise without an AI plan', '直接练习，不生成 AI 方案')}{' '}
         </button>
       </form>
       <MaterialBrief t={t} op={application} />
@@ -1818,6 +1962,9 @@ function SessionPanel({
       );
     await live.current.start();
   }
+  useEffect(() => {
+    if (guest && elapsedRef.current < interview.minutes * 60) offline();
+  }, []);
   function offline() {
     setMessage('');
     setVoice(false);
@@ -2457,34 +2604,76 @@ function download(name: string, data: unknown) {
 }
 createRoot(document.getElementById('root')!).render(<App />);
 
-function DocumentImport({ target }: { target: string }) {
+function DocumentImport({
+  target,
+  zh,
+  changed,
+  loading,
+}: {
+  target: string;
+  zh: boolean;
+  changed: () => void;
+  loading: (n: number) => void;
+}) {
   const [message, setMessage] = useState('');
+  const [reading, setReading] = useState(false);
   return (
     <div className="documentimport">
       <label className="filebutton">
-        Import {target === 'jd' ? 'JD' : 'resume'} file
+        {zh
+          ? target === 'jd'
+            ? '导入 JD'
+            : '导入简历'
+          : target === 'jd'
+            ? 'Import JD'
+            : 'Import résumé'}
         <input
           type="file"
+          disabled={reading}
           accept=".pdf,.docx,.txt"
           onChange={async (e) => {
             const input = e.currentTarget;
             const form = input.closest('form');
             const file = input.files?.[0];
             if (!file) return;
-            setMessage('Extracting locally…');
+            setReading(true);
+            loading(1);
+            setMessage(zh ? '正在本地读取…' : 'Extracting locally…');
             try {
               const text = await extractDocument(file);
               const field = form?.elements.namedItem(
                 target,
               ) as HTMLTextAreaElement | null;
-              if (field) field.value = text;
-              setMessage('Imported locally. Review and redact before saving.');
+              if (!field || !text.trim() || text.length > field.maxLength)
+                throw new Error(
+                  zh
+                    ? '请检查文本是否为空或超过 60,000 字符。'
+                    : 'Check for empty text or more than 60,000 characters.',
+                );
+              if (
+                field.value &&
+                !confirm(zh ? '替换当前内容？' : 'Replace current text?')
+              ) {
+                setMessage('');
+                return;
+              }
+              field.value = text;
+              field.setCustomValidity('');
+              changed();
+              setMessage(
+                zh
+                  ? '已在本地导入，请核对并脱敏。'
+                  : 'Imported locally. Review before saving.',
+              );
             } catch (error) {
               setMessage(
                 error instanceof Error ? error.message : 'Import failed.',
               );
+            } finally {
+              setReading(false);
+              loading(-1);
+              input.value = '';
             }
-            input.value = '';
           }}
         />
       </label>

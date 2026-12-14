@@ -77,18 +77,15 @@ test('synthetic microphone through actual WebAudio capture and playback', async 
   page.on('dialog', (d) => d.accept());
   await page.goto('/');
   await page
-    .getByRole('button', { name: 'Add opportunity', exact: true })
+    .getByRole('button', { name: 'Prepare interview', exact: true })
     .click();
-  await page.getByLabel('Company / 公司').fill('Benchmark Bank');
-  await page.getByLabel('Role / 岗位').fill('Transaction Banking Manager');
+  await page.getByLabel('Company').fill('Benchmark Bank');
+  await page.getByLabel('Role').fill('Transaction Banking Manager');
+  await page.getByLabel('Original job description').fill('Manage risk');
+  await page.getByRole('button', { name: 'Continue to setup' }).click();
   await page
-    .getByLabel('Original job description / JD 原文')
-    .fill('Manage risk');
-  await page.getByRole('button', { name: 'Create preparation file' }).click();
-  await page
-    .getByRole('button', { name: 'Set up interview', exact: true })
+    .getByRole('button', { name: 'Practise without an AI plan' })
     .click();
-  await page.getByRole('button', { name: 'Enter session' }).click();
   await page.getByText('Start live voice').click();
   await expect(page.getByText('Interviewer speaking')).toBeVisible();
   await expect.poll(() => packets).toBeGreaterThan(1);
@@ -231,20 +228,15 @@ for (const trigger of [
       page.on('dialog', (d) => d.accept());
       await page.goto('/');
       await page
-        .getByRole('button', { name: 'Add opportunity', exact: true })
+        .getByRole('button', { name: 'Prepare interview', exact: true })
         .click();
-      await page.getByLabel('Company / 公司').fill('Test Bank');
-      await page.getByLabel('Role / 岗位').fill('Manager');
+      await page.getByLabel('Company').fill('Test Bank');
+      await page.getByLabel('Role').fill('Manager');
+      await page.getByLabel('Original job description').fill('Manage risk');
+      await page.getByRole('button', { name: 'Continue to setup' }).click();
       await page
-        .getByLabel('Original job description / JD 原文')
-        .fill('Manage risk');
-      await page
-        .getByRole('button', { name: 'Create preparation file' })
+        .getByRole('button', { name: 'Practise without an AI plan' })
         .click();
-      await page
-        .getByRole('button', { name: 'Set up interview', exact: true })
-        .click();
-      await page.getByRole('button', { name: 'Enter session' }).click();
       await page.getByText('Start live voice').click();
       if (trigger === 'offline') {
         await expect
@@ -359,18 +351,15 @@ test('explicit answer boundary resumes audio without recording control prompts',
   page.on('dialog', (d) => d.accept());
   await page.goto('/');
   await page
-    .getByRole('button', { name: 'Add opportunity', exact: true })
+    .getByRole('button', { name: 'Prepare interview', exact: true })
     .click();
-  await page.getByLabel('Company / 公司').fill('Fixture');
-  await page.getByLabel('Role / 岗位').fill('Service');
+  await page.getByLabel('Company').fill('Fixture');
+  await page.getByLabel('Role').fill('Service');
+  await page.getByLabel('Original job description').fill('Manage migrations');
+  await page.getByRole('button', { name: 'Continue to setup' }).click();
   await page
-    .getByLabel('Original job description / JD 原文')
-    .fill('Manage migrations');
-  await page.getByRole('button', { name: 'Create preparation file' }).click();
-  await page
-    .getByRole('button', { name: 'Set up interview', exact: true })
+    .getByRole('button', { name: 'Practise without an AI plan' })
     .click();
-  await page.getByRole('button', { name: 'Enter session' }).click();
   await page.getByText('Start live voice').click();
   await page.getByRole('button', { name: 'Finish answer' }).click();
   await expect(page.locator('.transcript')).toContainText(

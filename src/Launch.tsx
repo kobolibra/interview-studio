@@ -63,8 +63,8 @@ export function Steps({ t, step }: { t: Words; step: number }) {
   return (
     <ol className="flowSteps">
       {[
-        t('Application', '投递材料'),
-        t('Interview plan', '面试方案'),
+        t('Materials', '材料'),
+        t('Setup', '设置'),
         t('Interview', '模拟面试'),
         t('Review', '复盘'),
       ].map((x, n) => (
@@ -122,7 +122,7 @@ export function Launch({
           </h1>
           {op ? (
             <label className="coverRole">
-              {t('Selected application', '当前投递岗位')}
+              {t('Selected role', '当前岗位')}
               <select value={op.id} onChange={(e) => select(e.target.value)}>
                 {ops.map((o) => (
                   <option key={o.id} value={o.id}>
@@ -148,23 +148,25 @@ export function Launch({
               </a>
             ) : (
               <button className="bright" onClick={start}>
-                {t('Start AI interview', '开始 AI 面试')}
+                {t('Prepare interview', '准备面试')}
                 <ArrowRight size={17} />
               </button>
             )}
-            {guest && op && (
+            {guest && (
               <button onClick={start}>{t('Local practice', '本地练习')}</button>
             )}
-            <button onClick={add}>
-              <Plus size={16} />
-              {t('Add opportunity', '添加目标岗位')}
-            </button>
+            {op && (
+              <button onClick={add}>
+                <Plus size={16} />
+                {t('New role', '新建岗位')}
+              </button>
+            )}
           </div>
           <small>
             {guest
               ? t(
-                  'Local practice is free to use here. Guest files stay separate after sign-in.',
-                  '无需登录即可本地练习。访客资料与登录后的档案分开保存。',
+                  'Local practice is text only. Guest materials stay separate after sign-in.',
+                  '本地练习仅支持文字，访客材料不会转入登录后的工作区。',
                 )
               : t(
                   'Files stay on this device until you approve sharing a copy.',
@@ -186,7 +188,7 @@ export function Launch({
           {[
             [
               FileText,
-              t('Bring your application', '准备投递材料'),
+              t('Add your job description', '填写职位描述'),
               t(
                 'Paste the JD and add a résumé. Use a PDF, DOCX or plain text.',
                 '粘贴 JD，加入 PDF、DOCX 或纯文本简历。',
@@ -225,7 +227,7 @@ export function Launch({
       ) : (
         <div className="launchLists">
           <section>
-            <h2>{t('Applications', '投递档案')}</h2>
+            <h2>{t('Saved roles', '已保存的岗位')}</h2>
             {ops.slice(0, 5).map((o) => (
               <button key={o.id} onClick={() => select(o.id, true)}>
                 <FileText size={18} />
@@ -275,26 +277,35 @@ export function Launch({
   );
 }
 export function Dossier({
+  edit,
   op,
   t,
   sessions,
   open,
   start,
 }: {
+  edit: () => void;
   op: Opportunity;
   t: Words;
   sessions: Interview[];
   open: (i: Interview) => void;
   start: () => void;
 }) {
-  const latest = sessions.find((s) => s.opportunityId === op.id && s.prepared);
+  const latest = sessions.find(
+    (s) =>
+      s.opportunityId === op.id &&
+      s.prepared &&
+      (['company', 'role', 'level', 'jd', 'resume', 'domain'] as const).every(
+        (k) => op[k] === s.snapshot.opportunity[k],
+      ),
+  );
   const p = latest?.prepared;
   return (
     <section className="dossier">
       <div className="dossierTop">
         <div>
           <div className="eyebrow">
-            {t('APPLICATION BRIEF', '投递档案')} ·{' '}
+            {t('ROLE DETAILS', '岗位详情')} ·{' '}
             {new Date(op.created).toLocaleDateString()}
           </div>
           <h2>{op.role}</h2>
@@ -303,17 +314,11 @@ export function Dossier({
           </p>
         </div>
         <div className="roleActions">
-          {guest ? (
-            <a href="/auth/google">{t('Sign in for AI', '登录使用 AI')}</a>
-          ) : (
-            <button className="primary" onClick={start}>
-              {t('Set up interview', '设置面试')}
-              <ArrowRight size={16} />
-            </button>
-          )}
-          {guest && (
-            <button onClick={start}>{t('Practice', '开始训练')}</button>
-          )}
+          <button onClick={edit}>{t('Edit materials', '编辑材料')}</button>
+          <button className="primary" onClick={start}>
+            {t('Set up interview', '设置面试')}
+            <ArrowRight size={16} />
+          </button>
         </div>
       </div>
       <div className="facts">
@@ -324,7 +329,7 @@ export function Dossier({
           </strong>
         </div>
         <div>
-          <small>{t('Résumé snapshot', '简历快照')}</small>
+          <small>{t('Résumé', '简历')}</small>
           <strong>
             {op.resume.trim()
               ? op.resume.length.toLocaleString() + ' ' + t('characters', '字')
@@ -353,7 +358,7 @@ export function Dossier({
           <button onClick={() => open(latest)}>
             {latest.status === 'ended'
               ? t('Review plan and evidence', '查看方案与证据')
-              : t('Resume planned session', '继续定制面试')}
+              : t('Resume interview', '继续面试')}
             <ChevronRight size={15} />
           </button>
         </div>
@@ -392,8 +397,8 @@ export function MaterialBrief({ op, t }: { op: Opportunity; t: Words }) {
           <p>
             {text ||
               t(
-                'You can add a résumé when reviewing materials.',
-                '核对材料时可以补充简历。',
+                'Choose Edit materials to add a résumé.',
+                '点击「编辑材料」补充简历。',
               )}
           </p>
         </details>
@@ -401,10 +406,15 @@ export function MaterialBrief({ op, t }: { op: Opportunity; t: Words }) {
       <div className="briefPrivacy">
         <ShieldCheck size={19} />
         <span>
-          {t(
-            'Review and edit a copy before sharing. Your private notes and other applications stay here.',
-            '发送前可核对并编辑副本。私人笔记和其他投递档案不会一同发送。',
-          )}
+          {guest
+            ? t(
+                'Local practice keeps these materials in this browser.',
+                '本地练习的材料仅保存在当前浏览器。',
+              )
+            : t(
+                'Review and edit a copy before sharing. Your private notes and other applications stay here.',
+                '发送前可核对并编辑副本。私人笔记和其他投递档案不会一同发送。',
+              )}
         </span>
       </div>
     </aside>

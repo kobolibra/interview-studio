@@ -42,6 +42,7 @@ for (const zh of [false, true])
       );
       await page.route('**/api/design', (r) => {
         calls++;
+        expect(r.request().postDataJSON().round).toBe('Recruiter');
         expect(r.request().postDataJSON().documents).toEqual({
           jd,
           resume,
@@ -72,14 +73,27 @@ for (const zh of [false, true])
       if (zh) await page.getByRole('button', { name: '中文' }).click();
       const button = (name: string) =>
         page.getByRole('button', { name, exact: true });
-      await button(t('Start AI interview', '开始 AI 面试')).click();
-      await page.getByLabel('Company / 公司').fill('Example Bank');
+      await button(t('Prepare interview', '准备面试')).click();
+      await page.getByLabel(t('Company', '公司')).fill('Example Bank');
       await page
-        .getByLabel('Role / 岗位')
+        .getByLabel(t('Role', '岗位'), { exact: true })
         .fill('Institutional Client Service VP');
-      await page.getByLabel('Original job description / JD 原文').fill(jd);
-      await page.getByLabel('Resume / 简历').fill(resume);
-      await button(t('Save & set up interview', '保存并设置面试')).click();
+      await page.getByLabel(t('Original job description', 'JD 原文')).fill(jd);
+      await page
+        .getByLabel(zh ? '简历 · 选填' : 'Resume · Optional')
+        .fill(resume);
+      await button(t('Continue to setup', '继续设置面试')).click();
+      const round = page.getByLabel(t('Interview round', '面试轮次'));
+      await expect(round.locator('option:checked')).toHaveText(
+        t('Hiring Manager', '用人经理'),
+      );
+      await round.selectOption({ label: t('Recruiter', '招聘初筛') });
+      await button(t('Edit materials', '编辑材料')).click();
+      await expect(
+        page.getByLabel(zh ? '简历 · 选填' : 'Resume · Optional'),
+      ).toHaveValue(resume);
+      await button(t('Continue to setup', '继续设置面试')).click();
+      await expect(page.locator('select[name=round]')).toHaveValue('Recruiter');
       const prepare = button(
         t('Review materials & design interview', '核对材料并定制面试'),
       );

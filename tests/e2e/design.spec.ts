@@ -36,17 +36,16 @@ test('unseen role, edit consent, quota stop, private design, rehearsal and repor
   });
   await page.goto('/');
   await page
-    .getByRole('button', { name: 'Add opportunity', exact: true })
+    .getByRole('button', { name: 'Prepare interview', exact: true })
     .click();
-  await page.getByLabel('Company / 公司').fill('Synthetic');
-  await page.getByLabel('Role / 岗位').fill('Tidal steward');
-  await page.getByLabel('Original job description / JD 原文').fill(jd);
-  await page.getByLabel('Resume / 简历').fill(cv + ' REMOVE');
-  await page.getByRole('button', { name: 'Create preparation file' }).click();
+  await page.getByLabel('Company').fill('Synthetic');
+  await page.getByLabel('Role').fill('Tidal steward');
+  await page.getByLabel('Original job description').fill(jd);
+  await page.getByLabel('Resume').fill(cv + ' REMOVE');
+  await page.getByRole('button', { name: 'Continue to setup' }).click();
   await page
-    .getByRole('button', { name: 'Set up interview', exact: true })
+    .getByRole('button', { name: 'Practise without an AI plan' })
     .click();
-  await page.getByRole('button', { name: 'Enter session' }).click();
   await page.getByRole('button', { name: 'Review materials' }).click();
   const dialog = page.getByRole('dialog'),
     agree = dialog.getByRole('checkbox'),
