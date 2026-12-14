@@ -54,6 +54,7 @@ export const turnSchema = z.object({
   at: z.number(),
 });
 export const sessionSchema = z.object({
+  retryOf: z.object({ sessionId: z.string(), turnId: z.string() }).optional(),
   prepared: preparedSchema.optional(),
   id: z.string(),
   opportunityId: z.string(),

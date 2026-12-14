@@ -110,7 +110,9 @@ it.each([
   const o = i.snapshot.opportunity;
   o.role = title;
   expect(profile(o)?.[0]).toContain(family);
-  expect(opening(i)).toContain(title.includes('(FIG)') ? 'tighter pricing' : profile(o)![2]);
+  expect(opening(i)).toContain(
+    title.includes('(FIG)') ? 'tighter pricing' : profile(o)![2],
+  );
   expect(directorPrompt(providerInput(i, 'live'))).toContain(profile(o)![4]);
 });
 it('transfers only an explicitly selected résumé topic through both private projections', () => {
@@ -180,3 +182,29 @@ it('does not use unconfirmed or unrelated GSG references', () => {
   o.jobFunction = profiles[0][0];
   expect(mandate(o)).toBeUndefined();
 });
+
+it.each([
+  ['Handle NAV exceptions.', 'NAV publication', '净值发布'],
+  ['Perform KYC checks.', 'verification record', '核验材料'],
+  ['Investigate payment status.', 'acknowledgement', '回执'],
+  ['Evaluate museum acquisitions.', 'information incomplete', '信息不完整'],
+])(
+  'explicit task takes priority over a generic title for %s',
+  (quote, en, cn) => {
+    const i = fixture(),
+      o = i.snapshot.opportunity;
+    o.role = 'Institutional Client Service';
+    o.jd = quote;
+    o.requirements = extractRequirements(quote);
+    o.requirements[0].confirmed = true;
+    i.focusId = o.requirements[0].id;
+    i.round = 'Hiring Manager';
+    i.language = 'English';
+    expect(opening(i)).toContain(en);
+    i.language = '中文';
+    expect(opening(i)).toContain(cn);
+    i.retryOf = { sessionId: 'previous', turnId: 'question' };
+    expect(nextQuestion(i, '我决定升级处理')).toBeUndefined();
+    expect(providerInput(i, 'review').retryOf).toBeUndefined();
+  },
+);

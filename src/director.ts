@@ -72,6 +72,56 @@ export function focusLine(i: Interview) {
       o.jd.includes(r.quote),
   );
 }
+// Match the selected responsibility, never the employer or title alone.
+function focusCase(i: Interview): [string, string] | undefined {
+  const quote = focusLine(i)?.quote;
+  if (
+    !quote ||
+    !['Hiring Manager', 'Domain / Technical', 'Case'].includes(i.round) ||
+    i.mode === 'Story Rehearsal'
+  )
+    return;
+  const zh = i.language === '中文';
+  if (/\bnav\b|net asset value|基金净值|估值差异/i.test(quote))
+    return zh
+      ? [
+          '净值发布前十分钟，两套系统的估值不一致。你会依据什么决定是否暂缓发布？',
+          '如果差异来自一笔跨日交易，你会用哪些独立记录核实它应该计入哪一天？',
+        ]
+      : [
+          'Ten minutes before NAV publication, two systems disagree on valuation. What evidence would you need to recommend holding the release?',
+          'If the break traces to a trade near the cut-off, which independent records would you check to establish the correct valuation date?',
+        ];
+  if (/onboard|kyc|尽职调查|客户准入|开户/i.test(quote))
+    return zh
+      ? [
+          '客户要求明天上线，但一份必要的核验材料仍未收到。你会如何界定今天能推进的工作？',
+          '如果业务负责人要求例外处理，你如何确认谁有权决定以及哪些控制不能豁免？',
+        ]
+      : [
+          'The client wants to go live tomorrow, but a required verification record is missing. Which onboarding steps can still proceed?',
+          'If the sponsor requests an exception, how would you establish decision authority and identify non-waivable controls?',
+        ];
+  if (/payment|settlement|支付|清算|结算/i.test(quote))
+    return zh
+      ? [
+          '临近截止时间，付款已发出却没有回执。客户要求重发，你先核实什么？',
+          '如果对方仍不能确认状态，怎样控制重复付款风险？',
+        ]
+      : [
+          'A payment has no acknowledgement near cut-off. What would you verify before acting on a request to resend it?',
+          'If the receiving bank cannot confirm status, how would you control duplicate payment risk?',
+        ];
+  return zh
+    ? [
+        '对于这项职责，遇到信息不完整且期限临近的情况，你会先做哪个决定？',
+        '什么新证据会改变你的判断？',
+      ]
+    : [
+        'For this responsibility, what decision would you make first if the deadline were close and the information incomplete?',
+        'What new evidence would change that decision?',
+      ];
+}
 export function opening(i: Interview) {
   if (i.prepared) return i.prepared.design.stages[0].question;
   const zh = i.language === '中文',
@@ -88,6 +138,11 @@ export function opening(i: Interview) {
     )?.quote;
   const family = profile(o);
   const brief = mandate(o);
+  const scenario = focusCase(i);
+  if (scenario && focus && !evidenceTopic(o, i.focusId))
+    return (
+      (zh ? '岗位原文' : 'Role brief') + ' · “' + focus + '”\n' + scenario[0]
+    );
   if (
     brief &&
     ['Hiring Manager', 'Domain / Technical'].includes(i.round) &&
@@ -217,6 +272,8 @@ export function reviewSignals(turns: Turn[], zh: boolean) {
   });
 }
 export function nextQuestion(i: Interview, answer: string) {
+  // A transcript retry is one question. Never fall back to the first unused stage.
+  if (i.retryOf) return;
   if (i.prepared) return plannedNext(i, answer);
   const zh = i.language === '中文';
   const asked = new Set(
@@ -228,7 +285,8 @@ export function nextQuestion(i: Interview, answer: string) {
   ];
   const gaps = reviewSignals(turns, zh);
   const options: string[] = [];
-  const brief = mandate(i.snapshot.opportunity);
+  const scenario = focusCase(i);
+  const brief = !focusLine(i) && mandate(i.snapshot.opportunity);
   if (
     brief &&
     [
@@ -271,7 +329,7 @@ export function nextQuestion(i: Interview, answer: string) {
         ? '在这个事件中，你个人承担的任务是什么？'
         : 'What task was yours personally in that situation?',
     );
-  const family = profile(i.snapshot.opportunity);
+  const family = !focusLine(i) && profile(i.snapshot.opportunity);
   const topic = evidenceTopic(i.snapshot.opportunity, i.focusId);
   if (topic && i.mode !== 'Story Rehearsal' && i.round !== 'Offer Discussion') {
     const label = topic.split(' · ')[zh ? 1 : 0];
@@ -298,6 +356,7 @@ export function nextQuestion(i: Interview, answer: string) {
         ? [3, 2, 1, 5, 0, 4]
         : [0, 1, 2, 3, 4, 5];
   for (const k of order) if (!gaps[k].turn) options.push(gaps[k].question);
+  if (scenario) options.splice(Math.min(1, options.length), 0, scenario[1]);
   if (i.mode !== 'Focused Drill' && i.mode !== 'Story Rehearsal') {
     for (const r of i.snapshot.opportunity.requirements.filter(
       (r) => r.confirmed && r.id !== i.focusId,

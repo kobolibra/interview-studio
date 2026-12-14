@@ -886,3 +886,134 @@ main .settings {
     margin-top: 8px;
   }
 }
+.focusCheck {
+  padding: 14px 16px;
+  background: var(--light);
+  border-left: 3px solid var(--green);
+  margin: 0 0 18px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.focusCheck label {
+  margin: 12px 0 0;
+}
+.writing {
+  display: flex;
+  flex-direction: column;
+  background: white;
+}
+.writing .voicearea {
+  order: 5;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  background: white;
+}
+.writing .voicearea .actions:empty {
+  display: none;
+}
+.studio.writing .transcript.currentPrompt {
+  max-height: none;
+  padding: clamp(20px, 3vw, 36px);
+  overflow-wrap: anywhere;
+}
+.currentPrompt h2 {
+  font-size: clamp(19px, 2vw, 26px);
+  font-weight: 500;
+  line-height: 1.45;
+  margin: 12px 0 0;
+  white-space: pre-wrap;
+  letter-spacing: -0.02em;
+}
+.currentPrompt details {
+  margin: 20px 0 0;
+  max-height: 260px;
+  overflow: auto;
+}
+.currentPrompt p,
+.retryCompare p {
+  font-size: 15px;
+  white-space: pre-wrap;
+  line-height: 1.65;
+}
+.writing .answerbox {
+  background: #f5f8f6;
+  padding: clamp(16px, 3vw, 32px);
+}
+.writing textarea {
+  min-height: 148px;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.answerFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.answerFoot small {
+  color: var(--muted);
+}
+.retryCompare {
+  border-block: 1px solid var(--border);
+  padding: 24px 0;
+  margin-bottom: 24px;
+  overflow-wrap: anywhere;
+}
+.retryCompare > div:last-child {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.retryCompare article {
+  padding: 20px;
+  background: #f2f5f4;
+  border-radius: 10px;
+}
+.retryCompare article:last-child {
+  background: #e3f1ec;
+}
+@media (max-width: 650px) {
+  .retryCompare > div:last-child {
+    grid-template-columns: 1fr;
+  }
+  .answerFoot button {
+    width: 100%;
+  }
+  .writing textarea {
+    min-height: 110px;
+  }
+  .answerFoot small {
+    font-size: 12px;
+  }
+}
+.currentPrompt h2 small {
+  display: block;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--green);
+  margin-bottom: 10px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+@media (max-width: 760px) {
+  main:has(.writing) .pagehead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  main:has(.writing) {
+    padding-top: 12px;
+  }
+  .writing .answerbox label {
+    margin-bottom: 10px;
+  }
+  .writing .voicearea {
+    padding: 10px 12px;
+  }
+  .writing .voicearea .actions {
+    margin: 0;
+  }
+}

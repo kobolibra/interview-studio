@@ -150,6 +150,18 @@ function App() {
     design = false,
   ) {
     if (!op) return;
+    // A focus confirmed in Setup belongs to this snapshot only.
+    const source = {
+      ...op,
+      requirements: op.requirements.map((r) =>
+        r.id === config.focusId &&
+        r.kind === 'explicit' &&
+        r.quote === r.text &&
+        op.jd.includes(r.quote)
+          ? { ...r, confirmed: true }
+          : r,
+      ),
+    };
     const i: Interview = {
       id: uid(),
       opportunityId: op.id,
@@ -159,14 +171,16 @@ function App() {
       status: 'active',
       snapshot: {
         opportunity: structuredClone({
-          ...op,
-          jobFunction: profile(op)?.[0] ?? general,
+          ...source,
+          jobFunction: profile(source)?.[0] ?? general,
         }),
         stories: structuredClone(
           stories.filter(
             (s) =>
               s.confirmed &&
-              op.requirements.some((r) => r.confirmed && r.storyId === s.id),
+              source.requirements.some(
+                (r) => r.confirmed && r.storyId === s.id,
+              ),
           ),
         ),
       },
@@ -367,7 +381,7 @@ function App() {
           </div>
         </header>
         <main>
-          {guest && page !== 'Overview' && (
+          {guest && !active && page !== 'Overview' && (
             <div className="guestNotice">
               <span>
                 {t(
@@ -768,6 +782,9 @@ function App() {
               />
               {report ? (
                 <Report
+                  key={report.id}
+                  zh={zh}
+                  sessions={sessions}
                   interview={report}
                   back={() => {
                     setReport(null);
@@ -776,6 +793,9 @@ function App() {
                   rehearse={async (q) => {
                     const retry: Interview = {
                       ...report,
+                      retryOf: q
+                        ? { sessionId: report.id, turnId: q.id }
+                        : undefined,
                       prepared: report.prepared,
                       offlineDraft: undefined,
                       voiceDraft: undefined,
@@ -790,7 +810,17 @@ function App() {
                       mode: q ? 'Focused Drill' : report.mode,
                       turns: q ? [{ ...q, id: uid(), at: Date.now() }] : [],
                     };
-                    await db.sessions.put(retry);
+                    try {
+                      await db.sessions.put(retry);
+                    } catch {
+                      setError(
+                        t(
+                          'Could not save the new practice session.',
+                          '无法保存新练习。',
+                        ),
+                      );
+                      return;
+                    }
                     setSelected(report.opportunityId);
                     setReport(null);
                     setPage('Studio');
@@ -811,7 +841,10 @@ function App() {
                         <AudioLines size={20} />
                       </span>
                       <div>
-                        <strong>{s.snapshot.opportunity.role}</strong>
+                        <strong>
+                          {s.snapshot.opportunity.company} ·{' '}
+                          {s.snapshot.opportunity.role}
+                        </strong>
                         <small>
                           {new Date(s.created).toLocaleString()} · {s.mode} ·{' '}
                           {s.status === 'ended'
@@ -824,7 +857,7 @@ function App() {
                           s.turns.filter((t) => t.speaker === 'candidate')
                             .length
                         }{' '}
-                        responses
+                        {t('answers', '次作答')}
                       </span>
                       <ChevronRight size={16} />
                     </button>
@@ -1612,6 +1645,21 @@ function Setup({
 }) {
   const gateway = useGateway();
   const application = ops.find((o) => o.id === selected) ?? ops[0];
+  const [focus, setFocus] = useState('');
+  const choices = application.requirements
+    .filter(
+      (r) =>
+        r.kind === 'explicit' &&
+        r.quote === r.text &&
+        r.quote.trim() &&
+        r.quote.length <= 2000 &&
+        application.jd.includes(r.quote),
+    )
+    .sort((a, b) => Number(b.confirmed) - Number(a.confirmed));
+  const selectedLine = choices.find((r) => r.id === focus);
+  useEffect(() => {
+    if (!selectedLine) setFocus('');
+  }, [application.jd]);
   return (
     <div className="setupgrid">
       <form
@@ -1654,18 +1702,33 @@ function Setup({
         </div>
         <label>
           {t('Practice focus', '训练重点')}
-          <select key={selected} name="focusId">
+          <select
+            name="focusId"
+            value={selectedLine?.id ?? ''}
+            onChange={(e) => setFocus(e.target.value)}
+          >
             <option value="">{t('Whole role', '岗位全貌')}</option>
-            {ops
-              .find((o) => o.id === selected)
-              ?.requirements.filter((r) => r.confirmed && r.kind === 'explicit')
-              .map((r) => (
-                <option value={r.id} key={r.id}>
-                  {r.quote}
-                </option>
-              ))}
+            {choices.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.quote}
+              </option>
+            ))}
           </select>
         </label>
+        {selectedLine && (
+          <div className="focusCheck" key={focus}>
+            <p>{selectedLine.quote}</p>
+            {!selectedLine.confirmed && (
+              <label className="checklabel">
+                <input type="checkbox" required />
+                {t(
+                  'Confirm this JD requirement for this interview only',
+                  '仅为本场面试确认这条岗位要求',
+                )}
+              </label>
+            )}
+          </div>
+        )}
         <div className="formgrid">
           <label>
             {t('Practice mode', '训练模式')}
@@ -1768,8 +1831,8 @@ function Setup({
         <p className="choiceNote">
           {guest
             ? t(
-                'Text practice uses local questions. For a specific JD excerpt, confirm it under Opportunities first.',
-                '文字练习使用本地题目。要练习某条 JD 要求，先到「目标岗位」勾选确认。',
+                'Text practice runs locally. Select a JD excerpt above to focus your questions.',
+                '本地文字练习不调用 AI。可在上方选择一条 JD 原文作为训练重点。',
               )
             : gateway?.text
               ? t(
@@ -1980,6 +2043,7 @@ function SessionPanel({
     setLiveState('listening');
   }
   async function finish() {
+    if (stateRef.current === 'ended') return;
     stateRef.current = 'ended';
     live.current?.stop();
     if (!guest) sessionStorage.removeItem('resume-v2:' + cur.current.id);
@@ -1995,17 +2059,36 @@ function SessionPanel({
       await update(ended);
       review(ended);
     } catch {
-      setMessage('Could not save. Export this session before leaving.');
+      stateRef.current = 'paused';
+      setLiveState('paused');
+      setCurrent(cur.current);
+      setMessage(
+        zh
+          ? '保存失败，请保持页面打开并重试。'
+          : 'Save failed. Keep this tab open and retry End & review.',
+      );
     }
   }
+  const responses = current.turns.filter(
+    (t) => t.speaker === 'candidate',
+  ).length;
+  const writing = !voice && liveState === 'listening';
+  const last = current.turns.at(-1);
+  const pending = last?.speaker === 'interviewer' ? last : undefined;
+  const excerpt = pending?.text.match(
+    /^((?:Role brief|岗位原文) · “.+?”)\n([\s\S]+)$/u,
+  );
+  const prior = pending ? current.turns.slice(0, -1) : current.turns;
   return (
     <div
       className={
-        voice
-          ? 'studio live'
-          : liveState === 'paused' && current.prepared
-            ? 'studio hasPlan'
-            : 'studio'
+        writing
+          ? 'studio writing'
+          : voice
+            ? 'studio live'
+            : liveState === 'paused' && current.prepared
+              ? 'studio hasPlan'
+              : 'studio'
       }
     >
       <div className="studiobar">
@@ -2019,7 +2102,7 @@ function SessionPanel({
           :{(elapsed % 60).toString().padStart(2, '0')}
         </span>
       </div>
-      {liveState === 'paused' && (
+      {liveState === 'paused' && !guest && (
         <DesignPanel
           zh={zh}
           i={current}
@@ -2033,73 +2116,79 @@ function SessionPanel({
         />
       )}
       <div className="voicearea">
-        <span className="tag">
-          {voice
-            ? 'LIVE VOICE'
-            : liveState === 'paused'
-              ? 'SESSION READY'
-              : 'OFFLINE TEXT REHEARSAL'}
-        </span>
-        <div
-          className={`voiceorb ${liveState === 'speaking' ? 'speaking' : ''}`}
-        >
-          <AudioLines size={56} />
-        </div>
-        <h2>
-          {
-            {
-              paused: zh ? '准备开始' : 'Ready when you are.',
-              connecting: zh ? '正在连接…' : 'Connecting securely…',
-              opening: zh ? '正在等待首问…' : 'Waiting for the first question…',
-              listening: voice
-                ? answerState === 'waiting'
-                  ? zh
-                    ? '等待面试官回应，麦克风发送已暂停'
-                    : 'Answer sent. Waiting for audio…'
-                  : zh
-                    ? '正在聆听，请慢慢说。'
-                    : 'Listening. Take your time.'
-                : zh
-                  ? '请用自己的话回答。'
-                  : 'Think it through. Make it yours.',
-              speaking: zh ? '面试官正在说话' : 'Interviewer speaking',
-              reconnecting: zh
-                ? '正在恢复对话…'
-                : 'Restoring your conversation…',
-              error: zh ? '训练中断' : 'Session interrupted.',
-              ended: zh ? '训练结束' : 'Session complete.',
-            }[liveState]
-          }
-        </h2>
-        <p>
-          {voice && captions && partial
-            ? partial
-            : voice
-              ? captions &&
-                liveState === 'listening' &&
-                current.turns.at(-1)?.speaker === 'interviewer'
-                ? current.turns.at(-1)?.text
-                : muted
-                  ? zh
-                    ? '麦克风已静音。取消静音即可继续。'
-                    : 'Microphone muted. Unmute to speak.'
-                  : zh
-                    ? '音频直接发送至 Gemini。静音后可输入文字。'
-                    : 'Audio streams directly to Gemini. Mute to type a redacted answer.'
-              : liveState === 'paused'
-                ? gateway?.enabled
-                  ? current.prepared
-                    ? zh
-                      ? '语音面试会根据你的回答追问，离线文字模式使用已生成的方案。'
-                      : 'Voice adapts to your answers. Offline text uses the saved plan.'
+        {!writing && (
+          <>
+            <span className="tag">
+              {voice
+                ? 'LIVE VOICE'
+                : liveState === 'paused'
+                  ? 'SESSION READY'
+                  : 'OFFLINE TEXT REHEARSAL'}
+            </span>
+            <div
+              className={`voiceorb ${liveState === 'speaking' ? 'speaking' : ''}`}
+            >
+              <AudioLines size={56} />
+            </div>
+            <h2>
+              {
+                {
+                  paused: zh ? '准备开始' : 'Ready when you are.',
+                  connecting: zh ? '正在连接…' : 'Connecting securely…',
+                  opening: zh
+                    ? '正在等待首问…'
+                    : 'Waiting for the first question…',
+                  listening: voice
+                    ? answerState === 'waiting'
+                      ? zh
+                        ? '等待面试官回应，麦克风发送已暂停'
+                        : 'Answer sent. Waiting for audio…'
+                      : zh
+                        ? '正在聆听，请慢慢说。'
+                        : 'Listening. Take your time.'
                     : zh
-                      ? '当前未生成方案。语音面试使用已确认的 JD 条目，不会发送简历原文。'
-                      : 'Without a plan, voice uses confirmed JD excerpts and excludes résumé text.'
-                  : zh
-                    ? '本地文字练习可用，语音需要登录并启用 AI。'
-                    : 'Voice requires owner sign-in and an enabled gateway. Local practice is available.'
-                : 'Local structured prompts · No AI assessment during practice.'}
-        </p>
+                      ? '请用自己的话回答。'
+                      : 'Think it through. Make it yours.',
+                  speaking: zh ? '面试官正在说话' : 'Interviewer speaking',
+                  reconnecting: zh
+                    ? '正在恢复对话…'
+                    : 'Restoring your conversation…',
+                  error: zh ? '训练中断' : 'Session interrupted.',
+                  ended: zh ? '训练结束' : 'Session complete.',
+                }[liveState]
+              }
+            </h2>
+            <p>
+              {voice && captions && partial
+                ? partial
+                : voice
+                  ? captions &&
+                    liveState === 'listening' &&
+                    current.turns.at(-1)?.speaker === 'interviewer'
+                    ? current.turns.at(-1)?.text
+                    : muted
+                      ? zh
+                        ? '麦克风已静音。取消静音即可继续。'
+                        : 'Microphone muted. Unmute to speak.'
+                      : zh
+                        ? '音频直接发送至 Gemini。静音后可输入文字。'
+                        : 'Audio streams directly to Gemini. Mute to type a redacted answer.'
+                  : liveState === 'paused'
+                    ? gateway?.enabled
+                      ? current.prepared
+                        ? zh
+                          ? '语音面试会根据你的回答追问，离线文字模式使用已生成的方案。'
+                          : 'Voice adapts to your answers. Offline text uses the saved plan.'
+                        : zh
+                          ? '当前未生成方案。语音面试使用已确认的 JD 条目，不会发送简历原文。'
+                          : 'Without a plan, voice uses confirmed JD excerpts and excludes résumé text.'
+                      : zh
+                        ? '本地文字练习可用，语音需要登录并启用 AI。'
+                        : 'Voice requires owner sign-in and an enabled gateway. Local practice is available.'
+                    : 'Local structured prompts · No AI assessment during practice.'}
+            </p>
+          </>
+        )}
         {message && (
           <div className="alert" role="alert">
             {message}
@@ -2110,24 +2199,28 @@ function SessionPanel({
           liveState === 'error' ||
           liveState === 'ended' ? (
             <>
-              <button
-                className="primary"
-                disabled={!gateway?.enabled || elapsed >= current.minutes * 60}
-                onClick={() => startVoice()}
-              >
-                <Mic size={17} />
-                {!guest && sessionStorage.getItem('resume-v2:' + current.id)
-                  ? zh
-                    ? '恢复语音面试'
-                    : 'Resume live voice'
-                  : current.turns.at(-1)?.speaker === 'interviewer'
+              {!guest && (
+                <button
+                  className="primary"
+                  disabled={
+                    !gateway?.enabled || elapsed >= current.minutes * 60
+                  }
+                  onClick={() => startVoice()}
+                >
+                  <Mic size={17} />
+                  {!guest && sessionStorage.getItem('resume-v2:' + current.id)
                     ? zh
-                      ? '从上一问继续'
-                      : 'Continue from last question'
-                    : zh
-                      ? '开始语音面试'
-                      : 'Start live voice'}
-              </button>
+                      ? '恢复语音面试'
+                      : 'Resume live voice'
+                    : current.turns.at(-1)?.speaker === 'interviewer'
+                      ? zh
+                        ? '从上一问继续'
+                        : 'Continue from last question'
+                      : zh
+                        ? '开始语音面试'
+                        : 'Start live voice'}
+                </button>
+              )}
               {!guest && sessionStorage.getItem('resume-v2:' + current.id) && (
                 <button
                   disabled={
@@ -2143,7 +2236,13 @@ function SessionPanel({
                 disabled={elapsed >= current.minutes * 60}
                 onClick={offline}
               >
-                {zh ? '使用离线文字练习' : 'Use offline text'}
+                {guest
+                  ? zh
+                    ? '继续文字练习'
+                    : 'Continue text practice'
+                  : zh
+                    ? '使用离线文字练习'
+                    : 'Use offline text'}
               </button>
             </>
           ) : (
@@ -2200,14 +2299,16 @@ function SessionPanel({
           </button>
         </div>
         <div className="actions center">
-          <label className="checklabel">
-            <input
-              type="checkbox"
-              checked={captions}
-              onChange={(e) => setCaptions(e.target.checked)}
-            />
-            {zh ? '显示文字记录' : 'Show transcript'}
-          </label>
+          {!writing && (
+            <label className="checklabel">
+              <input
+                type="checkbox"
+                checked={captions}
+                onChange={(e) => setCaptions(e.target.checked)}
+              />
+              {zh ? '显示文字记录' : 'Show transcript'}
+            </label>
+          )}
           {(liveState === 'paused' || liveState === 'error') && (
             <button className="textbutton" onClick={close}>
               {zh ? '保存并离开' : 'Save & leave'}
@@ -2218,10 +2319,14 @@ function SessionPanel({
       {(liveState === 'paused' || liveState === 'error') &&
         (typed || answer) && (
           <p className="coachHint" role="status">
-            Unsent draft retained locally.{' '}
+            {zh ? '未提交的草稿已保留。' : 'Unsent draft retained locally. '}
             {answer
-              ? 'Choose offline text to continue.'
-              : 'Mute after reconnecting to edit it.'}
+              ? zh
+                ? '选择文字练习继续。'
+                : 'Choose offline text to continue.'
+              : zh
+                ? '重连后静音即可编辑。'
+                : 'Mute after reconnecting to edit it.'}
           </p>
         )}
       {voice && muted && liveState === 'listening' && (
@@ -2258,7 +2363,48 @@ function SessionPanel({
           </button>
         </form>
       )}
-      {captions && (
+      {writing && (
+        <section className="transcript currentPrompt" aria-live="polite">
+          <div className="eyebrow">
+            {zh ? '文字练习' : 'TEXT PRACTICE'} ·{' '}
+            {current.retryOf
+              ? zh
+                ? '单题重练 · 提交后复盘'
+                : 'Single question · Review after submission'
+              : zh
+                ? '已提交 ' + responses + ' 次作答'
+                : responses === 1
+                  ? '1 answer submitted'
+                  : responses + ' answers submitted'}
+          </div>
+          <h2>
+            {excerpt && <small>{excerpt[1]}</small>}
+            {excerpt?.[2] ??
+              pending?.text ??
+              (zh ? '继续补充刚才的回答。' : 'Continue your previous answer.')}
+          </h2>
+          {prior.length > 0 && (
+            <details key={pending?.id}>
+              <summary>{zh ? '查看前文' : 'Previous turns'}</summary>
+              {prior.map((t) => (
+                <p key={t.id}>
+                  <strong>
+                    {t.speaker === 'candidate'
+                      ? zh
+                        ? '你'
+                        : 'You'
+                      : zh
+                        ? '面试官'
+                        : 'Interviewer'}
+                  </strong>{' '}
+                  · {t.text}
+                </p>
+              ))}
+            </details>
+          )}
+        </section>
+      )}
+      {!writing && captions && (
         <div ref={transcript} className="transcript" aria-live="polite">
           {current.turns.map((t) => (
             <div className={`turn ${t.speaker}`} key={t.id}>
@@ -2311,8 +2457,18 @@ function SessionPanel({
           }}
         >
           <label>
-            Your response
+            {zh ? '你的回答' : 'Your response'}
             <textarea
+              onKeyDown={(e) => {
+                if (
+                  !e.nativeEvent.isComposing &&
+                  (e.ctrlKey || e.metaKey) &&
+                  e.key === 'Enter'
+                ) {
+                  e.preventDefault();
+                  e.currentTarget.form?.requestSubmit();
+                }
+              }}
               value={answer}
               onChange={(e) => {
                 setAnswer(e.target.value);
@@ -2323,22 +2479,60 @@ function SessionPanel({
               required
             />
           </label>
-          <button className="primary">Save response & continue</button>
+          <div className="answerFoot">
+            <small>
+              {zh
+                ? '草稿仅在本机保存 · ⌘ / Ctrl + Enter 提交'
+                : 'Local draft · ⌘ / Ctrl + Enter to submit'}
+            </small>
+            <button disabled={!answer.trim()} className="primary">
+              {current.retryOf
+                ? zh
+                  ? '提交并复盘'
+                  : 'Submit & review'
+                : zh
+                  ? '提交回答并继续'
+                  : 'Save response & continue'}
+            </button>
+          </div>
         </form>
       )}
     </div>
   );
 }
 function Report({
+  zh,
+  sessions,
   interview: i,
   back,
   rehearse,
 }: {
+  zh: boolean;
+  sessions: Interview[];
   interview: Interview;
   back: () => void;
   rehearse: (question?: Turn) => void;
 }) {
   const gateway = useGateway();
+  const t = (en: string, cn: string) => (zh ? cn : en);
+  const ref = i.retryOf;
+  const original =
+    ref &&
+    sessions.find(
+      (x) =>
+        x.id === ref.sessionId &&
+        x.opportunityId === i.opportunityId &&
+        x.status === 'ended',
+    );
+  const index =
+    original?.turns.findIndex(
+      (q) =>
+        q.id === ref?.turnId &&
+        q.speaker === 'interviewer' &&
+        q.text === i.turns[0]?.text,
+    ) ?? -1;
+  const previous = index >= 0 ? original?.turns[index + 1] : undefined;
+  const latest = i.turns[1];
   const [notes, setNotes] = useState(i.selfNotes),
     [saved, setSaved] = useState(false),
     [assessment, setAssessment] = useState<Assessment | null>(() => {
@@ -2390,7 +2584,7 @@ function Report({
   return (
     <>
       <div className="sectionhead">
-        <button onClick={back}>All sessions</button>
+        <button onClick={back}>{t('All sessions', '全部训练')}</button>
         <div className="actions">
           <button
             onClick={() =>
@@ -2402,10 +2596,10 @@ function Report({
             }
           >
             <Download size={16} />
-            Export session
+            {t('Export session', '导出本场')}
           </button>
           <button className="primary" onClick={() => rehearse()}>
-            Practice again
+            {t('Practice again', '再练一场')}
           </button>
         </div>
       </div>
@@ -2414,7 +2608,7 @@ function Report({
         step={3}
       />
       <div className="reporthead">
-        <span className="eyebrow">SESSION REVIEW</span>
+        <span className="eyebrow">{t('SESSION REVIEW', '面试复盘')}</span>
         <h2>{i.snapshot.opportunity.role}</h2>
         <p>
           {i.snapshot.opportunity.company} · {i.mode} · {i.language} ·{' '}
@@ -2423,9 +2617,12 @@ function Report({
         <span className="tag">
           {assessment
             ? 'Evidence-validated AI assessment · review required'
-            : 'AI assessment not run'}
+            : guest
+              ? t('Local review · No AI scoring', '本地复盘 · 不含 AI 评分')
+              : t('AI assessment not run', '尚未进行 AI 评估')}
         </span>
-        {!assessment &&
+        {!guest &&
+          !assessment &&
           i.status === 'ended' &&
           i.turns.some((t) => t.speaker === 'candidate') && (
             <button
@@ -2456,6 +2653,24 @@ function Report({
           </div>
         )}
       </div>
+      {previous?.speaker === 'candidate' && latest?.speaker === 'candidate' && (
+        <section className="retryCompare">
+          <div className="eyebrow">{t('SAME QUESTION', '同题重练')}</div>
+          <h3>{i.turns[0].text}</h3>
+          <div>
+            {[previous, latest].map((a, n) => (
+              <article key={n}>
+                <strong>
+                  {n
+                    ? t('This attempt', '本次回答')
+                    : t('Previous answer', '上次回答')}
+                </strong>
+                <p>{a.text}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
       {i.prepared && (
         <DesignReport
           p={i.prepared}
@@ -2471,7 +2686,7 @@ function Report({
       )}
       {assessment && (
         <section className="assessment">
-          <h2>Evidence assessment</h2>
+          <h2>{t('Evidence assessment', '证据评估')}</h2>
           <p>{assessment.summary}</p>
           {assessment.items.map((a, index) => (
             <article className="story" key={index}>
@@ -2518,25 +2733,34 @@ function Report({
           <VoiceReport session={i} />
           {(i.voiceDraft || i.offlineDraft) && (
             <details className="reviewGuide">
-              <summary>Unsent drafts · excluded from assessment</summary>
+              <summary>
+                {t(
+                  'Unsent drafts · excluded from assessment',
+                  '未提交的草稿 · 不计入评价',
+                )}
+              </summary>
               {[i.offlineDraft, i.voiceDraft].map(
                 (text, n) => text && <p key={n}>{text}</p>,
               )}
             </details>
           )}
-          <h2>Evidence timeline</h2>
+          <h2>{t('Evidence timeline', '问答时间线')}</h2>
           {i.turns.length ? (
             i.turns.map((t) => (
               <div className={`turn ${t.speaker}`} id={t.id} key={t.id}>
                 <span>
-                  {t.speaker}
+                  {zh
+                    ? t.speaker === 'candidate'
+                      ? '你'
+                      : '面试官'
+                    : t.speaker}
                   <small>{new Date(t.at).toLocaleTimeString()}</small>
                 </span>
                 <div>
                   <p>{t.text}</p>
                   {i.status === 'ended' && t.speaker === 'interviewer' && (
                     <button className="textbutton" onClick={() => rehearse(t)}>
-                      Rehearse this question
+                      {zh ? '重练这一题' : 'Rehearse this question'}
                     </button>
                   )}
                 </div>
@@ -2544,11 +2768,14 @@ function Report({
             ))
           ) : (
             <p className="muted">
-              No transcript captured. Nothing can be assessed.
+              {t(
+                'No transcript captured. Nothing can be assessed.',
+                '没有问答记录，无法评估。',
+              )}
             </p>
           )}
           <label>
-            Reflection & next practice
+            {t('Reflection & next practice', '复盘笔记与下次练习')}
             <textarea
               rows={5}
               value={notes}
@@ -2565,27 +2792,40 @@ function Report({
               setSaved(true);
             }}
           >
-            {saved ? 'Saved' : 'Save reflection'}
+            {saved ? t('Saved', '已保存') : t('Save reflection', '保存笔记')}
           </button>
         </section>
         <aside className="contextpanel">
-          <h3>Assessment standard</h3>
-          <p>Behavior anchors · bars-1.0</p>
+          <h3>{t('Assessment standard', '评估标准')}</h3>
+          <p>{t('Behavior anchors', '行为锚定量表')} · bars-1.0</p>
           {anchors.map(([n, text]) => (
             <div className="anchor" key={n}>
               <strong>{n}</strong>
-              <p>{text}</p>
+              <p>
+                {zh
+                  ? [
+                      '只有结论，缺少个人行动和依据。',
+                      '有部分细节，个人责任或结果仍不清楚。',
+                      '个人行动具体，理由清楚，结果有依据。',
+                      '能说明取舍，有可信证据和反思。',
+                      '能处理复杂判断、验证备选方案，并用证据说明可迁移的经验。',
+                    ][Number(n) - 1]
+                  : text}
+              </p>
             </div>
           ))}
           <div className="notice">
-            Not assessed ≠ insufficient evidence. A score requires a specific
-            competency, original quote, timestamp and role requirement. No
-            hiring probability is calculated.
+            {t(
+              'Not assessed means the topic was not tested. Insufficient evidence means the answer did not support a score. Scores require a quote, timestamp and role requirement.',
+              '未评估表示没有考察该项。证据不足表示已有回答无法支持评分。评分必须关联原话、时间与岗位要求。',
+            )}
           </div>
-          <h3>Comparison rules</h3>
+          <h3>{t('Comparison rules', '比较规则')}</h3>
           <p>
-            Compare only matching competency, difficulty and rubric versions. No
-            trend is shown until comparable assessments exist.
+            {t(
+              'Compare matching competencies, requirements, difficulty and rubric versions only.',
+              '仅比较相同能力、职责、难度和量表版本的记录。',
+            )}
           </p>
         </aside>
       </div>

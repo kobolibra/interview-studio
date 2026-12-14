@@ -116,9 +116,10 @@ export function ResponseNotes({
     .filter((t) => t.speaker === 'candidate')
     .flatMap((t) => {
       const follow = probe(i, t.text, zh);
-      if (!follow || seen.has(follow.question)) return [];
-      seen.add(follow.question);
-      return [{ t, follow }];
+      const question = probe(i, t.text, i.language === '中文')?.question;
+      if (!follow || !question || seen.has(question)) return [];
+      seen.add(question);
+      return [{ t, follow: { ...follow, question } }];
     })
     .slice(0, 3);
   if (!items.length) return null;

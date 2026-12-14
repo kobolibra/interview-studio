@@ -78,4 +78,16 @@ test('unseen role, edit consent, quota stop, private design, rehearsal and repor
   await page.locator('.designReport summary').first().click();
   await expect(page.locator('.designReport')).toContainText(cv);
   expect(calls).toBe(2);
+  await page.getByText('Rehearse this question').last().click();
+  await page.getByText('Use offline text').click();
+  await expect(page.locator('.currentPrompt')).toContainText(
+    'Your role in fieldwork?',
+  );
+  await page
+    .getByLabel('Your response')
+    .fill('I documented field measurements.');
+  await page.getByText('Submit & review').click();
+  await expect(page.locator('.reporthead')).toBeVisible();
+  await expect(page.locator('.turn.interviewer')).toHaveCount(1);
+  expect(calls).toBe(2);
 });

@@ -1,5 +1,6 @@
 import { profile, profiles } from './profiles';
 import { resumeClues } from './director';
+import { planRequirements } from './blueprint';
 import { verifyAssessment } from './assessment';
 import type { Interview, Opportunity, Story } from './domain';
 
@@ -145,9 +146,12 @@ export function Comparisons({
           i.snapshot.opportunity.domain,
           profile(i.snapshot.opportunity)?.[0],
           i.minutes,
-          i.snapshot.opportunity.requirements.find(
-            (r) => r.id === item.requirementId,
-          )?.quote,
+          i.snapshot.opportunity.company,
+          i.snapshot.opportunity.role,
+          (i.prepared
+            ? planRequirements(i.prepared)
+            : i.snapshot.opportunity.requirements
+          ).find((r) => r.id === item.requirementId)?.quote,
           i.round,
           i.language,
           i.pressure,

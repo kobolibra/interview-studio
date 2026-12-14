@@ -364,3 +364,77 @@ test('one role editor keeps historical snapshots and invalidates stale evidence'
   await click('Cancel');
   await expect(page.locator('.dossier')).toContainText('Custody lead');
 });
+test('session-only focus, captions off, pause, retry comparison and a second role', async ({
+  page,
+}, info) => {
+  await page.goto('/');
+  const button = (name: string) =>
+    page.getByRole('button', { name, exact: true });
+  await button('Prepare interview').click();
+  await page.getByLabel('Company').fill('Example Custody');
+  await page.getByLabel('Role').fill('Client Service Manager');
+  await page
+    .getByLabel('Original job description')
+    .fill('Oversee client onboarding.\nHandle NAV exceptions.');
+  await page
+    .getByLabel('Resume')
+    .fill('I mapped breaks in a reconciliation process.');
+  await button('Continue to setup').click();
+  await page
+    .getByLabel('Practice focus')
+    .selectOption({ label: 'Handle NAV exceptions.' });
+  await button('Practise without an AI plan').click();
+  await expect(page.locator('.setup')).toBeVisible();
+  await page.getByLabel(/Confirm this JD/).check();
+  await button('Practise without an AI plan').click();
+  await page.getByLabel('Show transcript').uncheck();
+  await button('Use offline text').click();
+  await expect(page.locator('.currentPrompt')).toContainText(
+    'Handle NAV exceptions.',
+  );
+  await expect(page.locator('.currentPrompt h2')).toContainText(
+    'NAV publication',
+  );
+  const answer = page.getByLabel('Your response');
+  await answer.fill('I investigated the reconciliation break.');
+  await button('Pause').click();
+  await button('Save & leave').click();
+  await page.reload();
+  await button('Resume session').click();
+  await button('Use offline text').click();
+  await expect(answer).toHaveValue('I investigated the reconciliation break.');
+  await answer.press('Control+Enter');
+  await expect(page.locator('.currentPrompt h2')).not.toContainText(
+    'Handle NAV exceptions.',
+  );
+  await page.screenshot({
+    path: 'test-results/screens/' + info.project.name + '-writing.png',
+    fullPage: true,
+  });
+  await button('End & review').click();
+  await button('Rehearse this question').first().click();
+  await button('Use offline text').click();
+  await answer.fill('I compared both ledgers and isolated a stale price.');
+  await button('Submit & review').click();
+  await expect(page.locator('.retryCompare')).toContainText('investigated');
+  await expect(page.locator('.retryCompare')).toContainText('both ledgers');
+  await page.screenshot({
+    path: 'test-results/screens/' + info.project.name + '-compare.png',
+    fullPage: true,
+  });
+  await button('Overview').click();
+  await button('New role').click();
+  await page.locator('input[name=company]').fill('Example Payments');
+  await page.locator('input[name=role]').fill('Product Manager');
+  await page.locator('[name=jd]').fill('Launch new payment rails.');
+  await expect(page.locator('[name=resume]')).toHaveValue('');
+  await button('Continue to setup').click();
+  await expect(page.getByLabel('Practice focus')).not.toContainText('NAV');
+  await expect(page.locator('.resume')).toHaveCount(0);
+  await page.getByRole('button', { name: /^Opportunities/ }).click();
+  await page
+    .locator('.tabs button')
+    .filter({ hasText: 'Example Custody' })
+    .click();
+  await expect(page.locator('.requirement input:checked')).toHaveCount(0);
+});
