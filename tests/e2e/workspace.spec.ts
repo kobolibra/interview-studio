@@ -250,3 +250,43 @@ test('same industry, distinct job function and selected résumé evidence', asyn
   await expect(page.locator('.transcript')).toContainText('Financial crime');
   await expect(page.locator('.transcript')).not.toContainText('12345');
 });
+
+test('role-specific review links source to practice and overview', async ({
+  page,
+}, info) => {
+  await page.goto('/');
+  await page
+    .getByRole('button', { name: 'Add opportunity', exact: true })
+    .click();
+  await page.getByLabel('Company / 公司').fill('Example Bank');
+  await page.getByLabel('Role / 岗位').fill('Senior Relationship Manager, FIG');
+  await page
+    .getByLabel('Original job description')
+    .fill('Develop institutional client relationships.');
+  await page.getByRole('button', { name: 'Create preparation file' }).click();
+  await page.getByRole('checkbox').first().check();
+  await page.getByRole('button', { name: 'Practice', exact: true }).click();
+  await page.getByLabel('Feedback language').selectOption('English');
+  await page.getByRole('button', { name: 'Enter session' }).click();
+  await page.getByText('Use offline text').click();
+  await page
+    .getByLabel('Your response')
+    .fill('We coordinated three teams to resolve the issue.');
+  await page.getByText('Save response & continue').click();
+  await expect(page.locator('.transcript')).toContainText(
+    'personally originate',
+  );
+  await page.getByText('End & review').click();
+  await expect(page.locator('.probe a')).toContainText('three teams');
+  await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await expect(page.locator('.desk')).toContainText('personally originate');
+  await page.screenshot({
+    path: 'test-results/screens/' + info.project.name + '-desk.png',
+    fullPage: true,
+  });
+  await page.locator('.desk button').click();
+  await page.getByText('Practice this probe').click();
+  await expect(page.locator('.transcript')).toContainText(
+    'personally originate',
+  );
+});

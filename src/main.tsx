@@ -1,3 +1,4 @@
+import { PracticeDesk, ResponseNotes } from './PracticeDesk';
 import { profiles, profile, general, evidenceTopic } from './profiles';
 import { VoiceReport } from './VoiceReport';
 import { ReviewGuide, Preparation } from './ReviewGuide';
@@ -283,11 +284,13 @@ function App() {
           )}
           {page === 'Overview' && (
             <>
-              <div className="eyebrow">YOUR NEXT CHAPTER</div>
+              <div className="eyebrow">{t('INTERVIEW STUDIO', '面试训练')}</div>
               <div className="pagehead">
                 <div>
                   <h1>
-                    {t('Preparation with purpose.', '让准备，更有方向。')}
+                    {ops.length
+                      ? t('Practice overview', '训练总览')
+                      : t('Preparation with purpose.', '让准备，更有方向。')}
                   </h1>
                   <p>
                     {t(
@@ -304,49 +307,69 @@ function App() {
                   {t('Add opportunity', '添加目标岗位')}
                 </button>
               </div>
-              <section className="hero">
-                <div>
-                  <span className="eyebrow">INTERVIEW INTELLIGENCE</span>
-                  <h2>
-                    {t(
-                      'Your next opportunity\ndeserves a deeper conversation.',
-                      '下一次机会，\n值得更深入的对话。',
-                    )}
-                  </h2>
-                  <p>
-                    {t(
-                      'Turn a job description and your own experience into focused, evidence-led practice.',
-                      '从职位描述与个人经历出发，进行有依据、有重点的训练。',
-                    )}
-                  </p>
-                  <button
-                    className="primary"
-                    onClick={() =>
-                      ops.length ? go('Studio') : setModal('opportunity')
+              {op ? (
+                <PracticeDesk
+                  op={op}
+                  sessions={sessions}
+                  zh={zh}
+                  open={(s) => {
+                    if (s?.status === 'ended') {
+                      go('Performance');
+                      setReport(s);
+                    } else {
+                      go('Studio');
+                      if (s) {
+                        setSelected(s.opportunityId);
+                        setActive(s);
+                      }
                     }
-                  >
-                    {t(
-                      ops.length
-                        ? 'Enter the studio'
-                        : 'Build your first workspace',
-                      ops.length ? '进入训练室' : '建立第一个岗位档案',
-                    )}
-                    <AudioLines size={17} />
-                  </button>
-                </div>
-                <div className="heroart" aria-hidden="true">
-                  <div className="orbit orbit1" />
-                  <div className="orbit orbit2" />
-                  <div className="voiceglyph">
-                    {[18, 32, 52, 76, 105, 70, 48, 88, 116, 84, 55, 35, 19].map(
-                      (h, i) => (
-                        <i key={i} style={{ height: h }} />
-                      ),
-                    )}
+                  }}
+                />
+              ) : (
+                <section className="hero">
+                  <div>
+                    <span className="eyebrow">INTERVIEW INTELLIGENCE</span>
+                    <h2>
+                      {t(
+                        'Your next opportunity\ndeserves a deeper conversation.',
+                        '下一次机会，\n值得更深入的对话。',
+                      )}
+                    </h2>
+                    <p>
+                      {t(
+                        'Turn a job description and your own experience into focused, evidence-led practice.',
+                        '从职位描述与个人经历出发，进行有依据、有重点的训练。',
+                      )}
+                    </p>
+                    <button
+                      className="primary"
+                      onClick={() =>
+                        ops.length ? go('Studio') : setModal('opportunity')
+                      }
+                    >
+                      {t(
+                        ops.length
+                          ? 'Enter the studio'
+                          : 'Build your first workspace',
+                        ops.length ? '进入训练室' : '建立第一个岗位档案',
+                      )}
+                      <AudioLines size={17} />
+                    </button>
                   </div>
-                  <span>THINK DEEPLY. SPEAK NATURALLY.</span>
-                </div>
-              </section>
+                  <div className="heroart" aria-hidden="true">
+                    <div className="orbit orbit1" />
+                    <div className="orbit orbit2" />
+                    <div className="voiceglyph">
+                      {[
+                        18, 32, 52, 76, 105, 70, 48, 88, 116, 84, 55, 35, 19,
+                      ].map((h, i) => (
+                        <i key={i} style={{ height: h }} />
+                      ))}
+                    </div>
+                    <span>THINK DEEPLY. SPEAK NATURALLY.</span>
+                  </div>
+                </section>
+              )}
               <div className="overviewgrid">
                 <section>
                   <div className="sectionhead">
@@ -2197,6 +2220,7 @@ function Report({
       )}
       <div className="detailgrid">
         <section>
+          {i.status === 'ended' && <ResponseNotes i={i} retry={rehearse} />}
           {i.status === 'ended' && <ReviewGuide i={i} />}
           <VoiceReport session={i} />
           {(i.voiceDraft || i.offlineDraft) && (

@@ -1,3 +1,4 @@
+import { mandate, probe } from './mandate';
 import { profile, evidenceTopic, profiles } from './profiles';
 import type { Interview, Turn } from './domain';
 
@@ -84,6 +85,21 @@ export function opening(i: Interview) {
         o.jd.includes(r.quote),
     )?.quote;
   const family = profile(o);
+  const brief = mandate(o);
+  if (
+    brief &&
+    ['Hiring Manager', 'Domain / Technical'].includes(i.round) &&
+    i.mode !== 'Story Rehearsal' &&
+    !evidenceTopic(o, i.focusId)
+  )
+    return (
+      (focus
+        ? (zh ? '岗位原文' : 'Role brief') +
+          ' · “' +
+          focus.slice(0, 240) +
+          '”\n'
+        : '') + brief.scenario[zh ? 1 : 0]
+    );
   const topic = evidenceTopic(o, i.focusId);
   if (
     !focus &&
@@ -209,6 +225,22 @@ export function nextQuestion(i: Interview, answer: string) {
   ];
   const gaps = reviewSignals(turns, zh);
   const options: string[] = [];
+  const brief = mandate(i.snapshot.opportunity);
+  if (
+    brief &&
+    [
+      'Hiring Manager',
+      'Domain / Technical',
+      'Behavioral / Competency',
+      'Case',
+    ].includes(i.round) &&
+    i.mode !== 'Story Rehearsal' &&
+    answer.trim().length >= (zh ? 6 : 15)
+  ) {
+    const follow = probe(i, answer, zh);
+    if (follow) options.push(follow.question);
+    for (const p of [brief.test, brief.senior]) options.push(p[zh ? 1 : 0]);
+  }
   const target = adaptivePrompt(i);
   if (target && i.adaptiveIndex !== undefined && !gaps[i.adaptiveIndex].turn)
     options.push(target);

@@ -110,7 +110,7 @@ it.each([
   const o = i.snapshot.opportunity;
   o.role = title;
   expect(profile(o)?.[0]).toContain(family);
-  expect(opening(i)).toContain(profile(o)![2]);
+  expect(opening(i)).toContain(title.includes('(FIG)') ? 'tighter pricing' : profile(o)![2]);
   expect(directorPrompt(providerInput(i, 'live'))).toContain(profile(o)![4]);
 });
 it('transfers only an explicitly selected résumé topic through both private projections', () => {
@@ -137,4 +137,46 @@ it('manual function overrides the title for the same role', () => {
   const first = opening(i);
   o.jobFunction = profiles[0][0];
   expect(opening(i)).not.toBe(first);
+});
+
+import { mandate, probe } from '../src/mandate';
+it.each([
+  ['Client Service VP, Client Experience', 'commitment', 'corrected report'],
+  [
+    'Client Manager, Global Subsidiaries Group (GSG)',
+    'locally',
+    'wallet estimate',
+  ],
+  ['Senior Relationship Manager FIG', 'originate', 'incremental revenue'],
+])(
+  'same evidence yields distinct authority and attribution probes for %s',
+  (role, authority, result) => {
+    const i = fixture();
+    i.snapshot.opportunity.role = role;
+    const m = mandate(i.snapshot.opportunity)!;
+    expect(opening(i)).toContain(m.scenario[0]);
+    expect(
+      nextQuestion(i, 'We coordinated several teams and resolved the issue.'),
+    ).toContain(authority);
+    expect(
+      nextQuestion(i, 'I decided to discuss the proposal with my manager.'),
+    ).toContain(authority);
+    expect(nextQuestion(i, 'I improved the outcome by 30%.')).toContain(result);
+    expect(probe(i, '我们协调团队解决问题', true)?.question).toBe(
+      m.ownership[1],
+    );
+    expect(directorPrompt(providerInput(i, 'live'))).toContain(m.senior[0]);
+  },
+);
+it('does not use unconfirmed or unrelated GSG references', () => {
+  const i = fixture(),
+    o = i.snapshot.opportunity;
+  o.role = 'Client Manager';
+  o.jd = 'GSG';
+  o.requirements = extractRequirements(o.jd);
+  expect(mandate(o)).toBeUndefined();
+  o.requirements[0].confirmed = true;
+  expect(mandate(o)?.label[0]).toContain('Subsidiary');
+  o.jobFunction = profiles[0][0];
+  expect(mandate(o)).toBeUndefined();
 });

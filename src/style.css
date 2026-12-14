@@ -1490,3 +1490,14 @@ button:disabled {
 .contextpanel select,.evidence-link select,.setup select,dialog select{width:100%;min-width:0;max-width:100%;text-overflow:ellipsis}
 .contextpanel label{min-width:0;display:block;margin-bottom:16px}
 .contextpanel,.requirement,.evidence-link,.setup{min-width:0;overflow-wrap:anywhere}
+
+.desk{display:grid;grid-template-columns:1fr 1fr;gap:32px;background:#edf3ef;border:1px solid #d2e1d9;border-radius:14px;padding:32px;overflow-wrap:anywhere}
+.desk h2{font-size:clamp(23px,2.2vw,34px);line-height:1.17;margin:10px 0;letter-spacing:-.035em}
+.desk p{margin:12px 0 22px;color:#435952}
+.desk>div+div{padding-left:28px;border-left:1px solid #bfd4c9}
+.desk>div+div p{font-size:18px;line-height:1.5;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
+.desk small{color:#475e55}
+.probe{padding:18px 0;border-top:1px solid var(--border);overflow-wrap:anywhere}
+.probe a{display:block;margin:12px 0;color:#396355;font-size:14px;text-underline-offset:3px}
+.probe p{margin-bottom:16px}
+@media(max-width:760px){.desk{grid-template-columns:1fr;gap:20px;padding:20px}.desk>div+div{border:0;border-top:1px solid #bfd4c9;padding:16px 0 0}}
