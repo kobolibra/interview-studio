@@ -1,0 +1,235 @@
+{
+  "date": "2026-12-14",
+  "materials": "provider-check-2026-12-14.json",
+  "textModel": "gemini-3.5-flash-lite",
+  "voiceModel": "gemini-4-live",
+  "method": "Cases 1–5 reuse the corresponding fictional inputs. 7–9 use application 0. Stage columns are match hypothesis, cited CV line, generated question. One separate Live reader session synthesized a fixed answer for each audio case. No saved audio. Input is the transcription returned by the interviewer session. Spoken is the optional reader-side transcript and may be empty. Opening and response contain PCM chunk count and output transcription. No signed test route in production.",
+  "runs": [
+    {
+      "n": 1,
+      "phase": "done",
+      "stages": [
+        [
+          "unverified",
+          "I did not approve credit or own sales targets.",
+          "How would you coordinate local credit limits with the global relationship team given that you have not previously approved credit?"
+        ],
+        [
+          "unverified",
+          "I did not approve credit or own sales targets.",
+          "How would you approach building account plans for multinational subsidiaries and estimating their wallet share?"
+        ],
+        [
+          "transferable",
+          "My last project was Project Cedar: I introduced a dual-clock SLA tracker for a delayed mandate migration.",
+          "How would you manage operational escalations and coordinate onboarding for a delayed multinational mandate migration?"
+        ]
+      ],
+      "job": "Client Management"
+    },
+    {
+      "n": 2,
+      "phase": "done",
+      "stages": [
+        [
+          "unverified",
+          "I did not approve credit or own sales targets.",
+          "How would you approach originating a complex custody mandate from a tier-one financial institution while competing against entrenched incumbent providers?"
+        ],
+        [
+          "transferable",
+          "I audited mutual fund controls.",
+          "How would you structure a revenue-sharing agreement with a counterparty whose credit profile presents moderate risk to the institution?"
+        ]
+      ],
+      "job": "Relationship Management"
+    },
+    {
+      "n": 3,
+      "phase": "done",
+      "stages": [
+        [
+          "unverified",
+          "I have never managed service incidents.",
+          "How would you handle an unexpected SLA breach during a critical pension mandate migration given that you have not managed incidents previously?"
+        ],
+        [
+          "transferable",
+          "I left ongoing implementation to an operations team.",
+          "How would you approach owning pension client onboarding and managing mandate migrations based on your experience originating mandates?"
+        ]
+      ],
+      "job": "Institutional Client Service"
+    },
+    {
+      "n": 4,
+      "phase": "done",
+      "stages": [
+        [
+          "unverified",
+          "",
+          "How would you structure an onboarding timeline and handle an SLA breach during a critical pension mandate migration under tight regulatory deadlines?"
+        ],
+        [
+          "transferable",
+          "My only client contact was presenting salinity data to local volunteers.",
+          "How would you coordinate an operational incident escalation and communicate settlement risk to institutional stakeholders without promising unapproved financial remedies?"
+        ]
+      ],
+      "job": "Institutional Client Service"
+    },
+    {
+      "n": 5,
+      "phase": "done",
+      "stages": [
+        [
+          "unverified",
+          "My only client contact was presenting salinity data to local volunteers.",
+          "How would you approach negotiating tidal gate operations with skeptical fishing communities who oppose changes to water levels?"
+        ],
+        [
+          "transferable",
+          "I mapped oyster beds and designed a tidal gate pilot at a wetland reserve.",
+          "How would you design a comprehensive oyster monitoring programme for this estuary starting from baseline mapping?"
+        ],
+        [
+          "transferable",
+          "I mapped oyster beds and designed a tidal gate pilot at a wetland reserve.",
+          "How would you evaluate the hydrodynamic risks before opening a newly constructed tidal gate in a heavily silted estuary?"
+        ]
+      ],
+      "job": "Coastal Habitat Lead"
+    },
+    {
+      "n": 7,
+      "phase": "done",
+      "stages": [
+        [
+          "transferable",
+          "My last project was Project Cedar: I introduced a dual-clock SLA tracker for a delayed mandate migration.",
+          "How would you handle onboarding a complex pension client while managing sudden SLA breaches during a delayed mandate migration?"
+        ],
+        [
+          "transferable",
+          "At North Quay Custody I managed pension mandates, coordinated onboarding and escalated settlement breaks.",
+          "How would you communicate settlement risk to an anxious institutional client during an active incident without promising unapproved remedies?"
+        ],
+        [
+          "unverified",
+          "I did not approve credit or own sales targets.",
+          "How would you handle a major institutional client demanding a fee waiver or unapproved commercial concession during a critical incident escalation?"
+        ]
+      ],
+      "job": "Client Service Management",
+      "reader": {
+        "upgrade": 101,
+        "ready": true,
+        "closed": 1000
+      },
+      "spoken": "",
+      "live": {
+        "upgrade": 101,
+        "ready": true
+      },
+      "opening": [
+        49,
+        "Welcome to this interview session. To start, how would you handle onboarding a complex pension client while managing sudden SLA breaches during a delayed mandate migration?"
+      ],
+      "sent": 229,
+      "complete": true,
+      "input": "When the migration was delayed, I designed two timers for internal processing and client updates. My manager approved the change.",
+      "response": [
+        27,
+        "Could you detail the specific steps you took to set up and monitor that dual-clock tracker during the migration?"
+      ]
+    },
+    {
+      "n": 8,
+      "phase": "done",
+      "stages": [
+        [
+          "transferable",
+          "At North Quay Custody I managed pension mandates, coordinated onboarding and escalated settlement breaks.",
+          "假设在一次高价值养老金客户入驻过程中，由于上游系统延迟导致迁移节点面临SLA违约风险，您如何进行跨部门协调？"
+        ],
+        [
+          "transferable",
+          "At North Quay Custody I managed pension mandates, coordinated onboarding and escalated settlement breaks.",
+          "假设发生重大结算风险事件，销售团队要求您立刻向客户口头承诺赔偿以保住业务，您将如何处理与客户及内部团队的关系？"
+        ],
+        [
+          "transferable",
+          "My last project was Project Cedar: I introduced a dual-clock SLA tracker for a delayed mandate migration.",
+          "假设面对一个高度复杂的延期 mandate 迁移项目，您如何设计并落地一套有效的SLA监控机制以防范违约？"
+        ]
+      ],
+      "job": "客户服务副总裁",
+      "reader": {
+        "upgrade": 101,
+        "ready": true,
+        "closed": 1000
+      },
+      "spoken": "",
+      "live": {
+        "upgrade": 101,
+        "ready": true
+      },
+      "opening": [
+        57,
+        "您好，欢迎参加这次面试。我们先来聊聊养老金客户入驻与委托迁移管理。 能否具体说明一下，在您过往的委托入驻项目中，您的具体职责范围是什么？"
+      ],
+      "sent": 303,
+      "streamEnd": true,
+      "complete": true,
+      "input": "在项目延期时, 我亲自设计了两个计时器, 一个追踪内部处理, 一个提醒客户通知, 我的经理批准了方案。",
+      "response": [
+        50,
+        "这展现了您主动解决问题的能力。 假设在入驻进度严重滞后且客户情绪激动的情况下，您如何平衡客户期望与内部运营约束，确保沟通有效？"
+      ]
+    },
+    {
+      "n": 9,
+      "phase": "done",
+      "stages": [
+        [
+          "transferable",
+          "My last project was Project Cedar: I introduced a dual-clock SLA tracker for a delayed mandate migration.",
+          "How would you handle a severe pension client onboarding delay and an active SLA breach during a high-stakes mandate migration?"
+        ],
+        [
+          "transferable",
+          "At North Quay Custody I managed pension mandates, coordinated onboarding and escalated settlement breaks.",
+          "How would you communicate complex settlement risks to a disgruntled pension client without promising unapproved remedies?"
+        ]
+      ],
+      "job": "Client Service Management",
+      "reader": {
+        "upgrade": 101,
+        "ready": true,
+        "closed": 1000
+      },
+      "spoken": "",
+      "live": {
+        "upgrade": 101,
+        "ready": true,
+        "closed": 1000
+      },
+      "opening": [
+        36,
+        "To start things off, how would you handle a severe pension client onboarding delay and an active SLA breach during a high-stakes mandate migration?"
+      ],
+      "resume": {
+        "upgrade": 101,
+        "ready": true
+      },
+      "sent": 233,
+      "streamEnd": true,
+      "complete": true,
+      "input": "When the migration was delayed, I designed two timers for internal processing and client updates. My manager approved the change.",
+      "response": [
+        53,
+        "That dual-clock tracker is an interesting approach. Could you clarify the exact steps you took to design and introduce that dual-clock tracker to ensure it actually mitigated the delays rather than just measuring them?"
+      ]
+    }
+  ]
+}

@@ -385,3 +385,83 @@ it('measures first scheduled chunk once per candidate caption', () => {
   expect(live.metrics).toHaveLength(1);
   expect(live.metrics[0].ms).toBeGreaterThanOrEqual(20);
 });
+function capturedAnswer() {
+  vi.useFakeTimers();
+  const x = setup(),
+    send = vi.fn();
+  x.live.state = 'listening';
+  x.live.session = { sendRealtimeInput: send, close: vi.fn() } as any;
+  x.live.message({
+    serverContent: { inputTranscription: { text: 'I designed two timers.' } },
+  } as any);
+  return { ...x, send };
+}
+it('lets the candidate think and only yields when explicitly requested', () => {
+  const { live, send, turn } = capturedAnswer();
+  vi.advanceTimersByTime(45000);
+  expect(send).not.toHaveBeenCalled();
+  expect(live.finishAnswer()).toBe(true);
+  expect(live.finishAnswer()).toBe(false);
+  expect(send).toHaveBeenCalledWith({ audioStreamEnd: true });
+  vi.advanceTimersByTime(9500);
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(send.mock.calls[1][0].text).toMatch(/answer is complete/);
+  vi.advanceTimersByTime(16000);
+  expect(live.state).toBe('error');
+  expect(turn).toHaveBeenCalledTimes(1);
+  expect(turn.mock.calls[0][0].text).toBe('I designed two timers.');
+});
+it('cancels the request when audio arrives', () => {
+  const { live, send } = capturedAnswer();
+  live.finishAnswer();
+  live.message({
+    serverContent: {
+      modelTurn: {
+        parts: [{ inlineData: { data: 'AAA=', mimeType: 'audio/pcm' } }],
+      },
+    },
+  } as any);
+  vi.advanceTimersByTime(30000);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(live.state).toBe('speaking');
+});
+it('never nudges after pause or with a muted microphone', () => {
+  const { live, send } = capturedAnswer();
+  live.audio.muted = true;
+  expect(live.finishAnswer()).toBe(false);
+  live.audio.muted = false;
+  live.finishAnswer();
+  live.pause();
+  vi.advanceTimersByTime(30000);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(live.state).toBe('paused');
+});
+it('retains one hour of simulated 40 ms send cadence and stops at the budget', async () => {
+  vi.useFakeTimers();
+  const { live } = setup();
+  live.interview.minutes = 60;
+  let emit: (b: string) => void = () => {};
+  live.audio.open = vi.fn(async (cb) => {
+    emit = cb;
+  });
+  let sent = 0;
+  live.connect = vi.fn(async () => {
+    live.session = {
+      close: vi.fn(),
+      sendRealtimeInput: () => {
+        sent++;
+      },
+    } as any;
+    live.state = 'listening';
+  });
+  await live.start();
+  for (let second = 0; second < 3600; second++) {
+    for (let packet = 0; packet < 25; packet++) emit('AAA=');
+    vi.advanceTimersByTime(1000);
+  }
+  expect(sent).toBe(90000);
+  expect(live.state).toBe('ended');
+  expect(live.audio.close).toHaveBeenCalledOnce();
+  emit('AAA=');
+  expect(sent).toBe(90000);
+});

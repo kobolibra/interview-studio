@@ -23,7 +23,12 @@ const selection = designSchema.extend({
     .array(
       designSchema.shape.stages.element
         .omit({ jdQuote: true, cvQuote: true })
-        .extend({ jdId: z.string(), cvId: z.string() }),
+        .extend({
+          jdId: z.string(),
+          cvId: z.string(),
+          sharedAction: z.string().max(180),
+          scenario: z.string().min(1).max(800),
+        }),
     )
     .min(2)
     .max(7),
@@ -35,6 +40,66 @@ const shape = JSON.parse(
       : value,
   ),
 );
+// A direct label needs a shared, verbatim action. Prefer a false negative
+// over attributing an unverified responsibility to a candidate.
+export function groundStage<
+  T extends {
+    match: 'direct' | 'transferable' | 'unverified';
+    question: string;
+    hypothesis: string;
+  },
+>(
+  stage: T,
+  jd: string,
+  cv: string,
+  action: string,
+  scenario: string,
+  zh: boolean,
+) {
+  const phrase = action.trim();
+  const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ');
+  const negative =
+    /\b(?:not|never|no|without|didn.t|wasn.t|unable)\b|从未|没有|未曾|并未|不负责/i.test(
+      cv,
+    );
+  const shared =
+    (/[一-鿿]/.test(phrase)
+      ? phrase.length >= 5
+      : phrase.split(/\s+/).length >= 3) &&
+    norm(cv).includes(norm(phrase)) &&
+    norm(jd).includes(norm(phrase));
+  const limited = negative || !cv;
+  const match = limited
+    ? 'unverified'
+    : stage.match === 'direct' && !shared
+      ? 'transferable'
+      : stage.match;
+  const unsupported =
+    match !== 'direct' &&
+    !/^(?:how would|what would|how might|if |suppose |imagine |given a |假如|假设|如果|若|你将如何|您将如何)/i.test(
+      stage.question.trim(),
+    );
+  const safe =
+    /^(?:how would|what would|how might|if |suppose |imagine |假如|假设|如果|若|你将如何|您将如何)/i.test(
+      scenario.trim(),
+    );
+  const fallback = zh
+    ? '假设你需要承担以下职责，你会如何着手？「' + jd.slice(0, 400) + '」'
+    : 'How would you approach this responsibility in a new role? “' +
+      jd.slice(0, 400) +
+      '”';
+  return {
+    ...stage,
+    match,
+    question: unsupported ? (safe ? scenario : fallback) : stage.question,
+    hypothesis:
+      match === stage.match
+        ? stage.hypothesis
+        : zh
+          ? '原文不足以证明承担过该项职责，请核实本人贡献。'
+          : 'Verify personal scope. The cited text does not establish ownership of this responsibility.',
+  };
+}
 export async function design(raw: unknown, key: string, model: string) {
   const input = designRequest.parse(raw);
   validateDocs(input.documents);
@@ -61,11 +126,26 @@ export async function design(raw: unknown, key: string, model: string) {
     },
   });
   const d = selection.parse(JSON.parse(response.text || '{}'));
-  const stages = d.stages.map(({ jdId, cvId, ...s }) => {
-    if (!jd.has(jdId) || (cvId !== '' && !cv.has(cvId)))
-      throw Error('Unverified citation');
-    return { ...s, jdQuote: jd.get(jdId), cvQuote: cv.get(cvId) ?? '' };
-  });
+  const stages = d.stages.map(
+    ({ jdId, cvId, sharedAction, scenario, ...s }) => {
+      if (!jd.has(jdId) || (cvId !== '' && !cv.has(cvId)))
+        throw Error('Unverified citation');
+      const jdQuote = jd.get(jdId)!,
+        cvQuote = cv.get(cvId) ?? '';
+      return {
+        ...groundStage(
+          s,
+          jdQuote,
+          cvQuote,
+          sharedAction,
+          scenario,
+          input.language === '中文',
+        ),
+        jdQuote,
+        cvQuote,
+      };
+    },
+  );
   return validatePlan({
     version: 'design-1',
     documents: input.documents,

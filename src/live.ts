@@ -21,6 +21,62 @@ export type LiveState =
 class GatewayError extends Error {}
 export class LiveInterview {
   audio = new AudioIO();
+  onAnswer?: (state: 'idle' | 'captured' | 'waiting') => void;
+  answerState: 'idle' | 'captured' | 'waiting' = 'idle';
+  answerTimer?: ReturnType<typeof setTimeout>;
+  answerLimit?: ReturnType<typeof setTimeout>;
+  private answerStatus(state: 'idle' | 'captured' | 'waiting') {
+    if (state === 'idle') {
+      clearTimeout(this.answerTimer);
+      clearTimeout(this.answerLimit);
+    }
+    if (this.answerState !== state) {
+      this.answerState = state;
+      this.onAnswer?.(state);
+    }
+  }
+  // Only the candidate can explicitly yield the floor. Silence is not consent.
+  finishAnswer() {
+    if (
+      this.stopped ||
+      !this.session ||
+      this.state !== 'listening' ||
+      this.answerState !== 'captured' ||
+      this.dropping ||
+      this.audio.muted
+    )
+      return false;
+    const generation = this.generation;
+    const pending = () =>
+      this.generation === generation &&
+      !this.stopped &&
+      this.answerState === 'waiting';
+    this.answerStatus('waiting');
+    try {
+      this.session.sendRealtimeInput({ audioStreamEnd: true });
+    } catch {
+      this.fail('Could not end audio input. Transcript retained.');
+      return false;
+    }
+    this.answerTimer = setTimeout(() => {
+      if (!pending() || this.pending.interviewer.trim()) return;
+      try {
+        this.session?.sendRealtimeInput({
+          text: 'My answer is complete. Ask the next relevant question now, without repeating the previous question.',
+        });
+      } catch {
+        this.fail('Connection lost after your answer. Transcript retained.');
+      }
+    }, 9500);
+    this.answerLimit = setTimeout(() => {
+      if (!pending()) return;
+      this.forgetHandle();
+      this.fail(
+        'No audio reply. Your transcript is saved. Start a fresh connection to continue.',
+      );
+    }, 25000);
+    return true;
+  }
   session?: Session;
   state: LiveState = 'paused';
   handle?: string;
@@ -210,7 +266,10 @@ export class LiveInterview {
     this.setState('connecting');
     try {
       await this.audio.open((data) => {
-        if (this.state === 'listening' || this.state === 'speaking') {
+        if (
+          this.answerState !== 'waiting' &&
+          (this.state === 'listening' || this.state === 'speaking')
+        ) {
           try {
             this.session?.sendRealtimeInput({
               audio: { data, mimeType: 'audio/pcm;rate=16000' },
@@ -380,6 +439,12 @@ export class LiveInterview {
     }
     if (c?.inputTranscription?.text) {
       this.inputFragments++;
+      if (
+        this.answerState === 'idle' &&
+        this.state === 'listening' &&
+        c.inputTranscription.text.trim()
+      )
+        this.answerStatus('captured');
       if (this.state !== 'speaking')
         this.responseStart = {
           at: performance.now(),
@@ -403,6 +468,7 @@ export class LiveInterview {
           clearTimeout(this.openingTimer);
           this.draining = false;
           this.received++;
+          this.answerStatus('idle');
           try {
             const delay = this.audio.play(part.inlineData.data);
             if (
@@ -472,11 +538,14 @@ export class LiveInterview {
     clearTimeout(this.socketErrorTimer);
     this.socketErrorTimer = undefined;
     this.cancelRotation();
+    const submitted = this.answerState === 'waiting';
+    this.answerStatus('idle');
     this.responseStart = undefined;
     this.setState('reconnecting');
     this.generation++;
     this.continuingAnswer =
       fromTranscript &&
+      !submitted &&
       !!this.pending.candidate.trim() &&
       !this.pending.interviewer.trim();
     this.flush();
@@ -541,6 +610,7 @@ export class LiveInterview {
       this.fail('Could not send. Your draft is retained.');
       return false;
     }
+    this.answerStatus('idle');
     this.flush();
     const turn: Turn = {
       id: uid(),
@@ -586,6 +656,7 @@ export class LiveInterview {
   pause() {
     if (this.stopped) return;
     this.cancelRotation();
+    this.answerStatus('idle');
     this.stopped = true;
     this.recoveryWait?.abort();
     this.generation++;

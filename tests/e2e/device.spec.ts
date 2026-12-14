@@ -289,3 +289,91 @@ for (const trigger of [
     },
   );
 }
+
+test('explicit answer boundary resumes audio without recording control prompts', async ({
+  page,
+}) => {
+  await page.route('**/api/status', (r) =>
+    r.fulfill({ json: { enabled: true } }),
+  );
+  await page.route('**/api/live-token', (r) =>
+    r.fulfill({
+      json: { token: 'auth_tokens/synthetic', model: 'gemini-4-live' },
+    }),
+  );
+  let sent = false,
+    ends = 0,
+    texts = 0;
+  await page.routeWebSocket(/generativelanguage\.googleapis\.com/, (ws) => {
+    const reply = (text: string) =>
+      ws.send(
+        JSON.stringify({
+          serverContent: {
+            outputTranscription: { text },
+            modelTurn: {
+              parts: [
+                {
+                  inlineData: {
+                    mimeType: 'audio/pcm;rate=24000',
+                    data: 'AAA=',
+                  },
+                },
+              ],
+            },
+            turnComplete: true,
+          },
+        }),
+      );
+    ws.onMessage((packet) => {
+      const m = JSON.parse(String(packet));
+      if (m.setup)
+        ws.send(JSON.stringify({ setupComplete: { sessionId: 'synthetic' } }));
+      if (m.realtimeInput?.text) {
+        texts++;
+        reply('Tell me about the migration.');
+      }
+      if (!sent && m.realtimeInput?.audio) {
+        sent = true;
+        setTimeout(
+          () =>
+            ws.send(
+              JSON.stringify({
+                serverContent: {
+                  inputTranscription: { text: 'I designed two timers.' },
+                },
+              }),
+            ),
+          300,
+        );
+      }
+      if (m.realtimeInput?.audioStreamEnd) {
+        ends++;
+        reply('What was your decision?');
+      }
+    });
+  });
+  page.on('dialog', (d) => d.accept());
+  await page.goto('/');
+  await page
+    .getByRole('button', { name: 'Add opportunity', exact: true })
+    .click();
+  await page.getByLabel('Company / 公司').fill('Fixture');
+  await page.getByLabel('Role / 岗位').fill('Service');
+  await page
+    .getByLabel('Original job description / JD 原文')
+    .fill('Manage migrations');
+  await page.getByRole('button', { name: 'Create preparation file' }).click();
+  await page.getByRole('button', { name: 'Practice', exact: true }).click();
+  await page.getByRole('button', { name: 'Enter session' }).click();
+  await page.getByText('Start live voice').click();
+  await page.getByRole('button', { name: 'Finish answer' }).click();
+  await expect(page.locator('.transcript')).toContainText(
+    'What was your decision?',
+  );
+  await expect(page.locator('.turn.candidate')).toHaveCount(1);
+  await expect(page.locator('.turn.candidate')).toContainText(
+    'I designed two timers.',
+  );
+  expect(ends).toBe(1);
+  expect(texts).toBe(1);
+});

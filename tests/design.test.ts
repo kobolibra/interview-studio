@@ -129,3 +129,63 @@ it('indexes exact bilingual source spans without splitting surrogate pairs', () 
     expect(source).not.toContain('�');
   }
 });
+import { groundStage } from '../worker/design';
+it.each([
+  [
+    'Design an oyster monitoring programme',
+    'I mapped oyster beds and designed a tidal gate pilot.',
+    'designed a tidal gate pilot',
+    'transferable',
+  ],
+  [
+    'Manage SLA breaches',
+    'I have never managed service incidents.',
+    '',
+    'unverified',
+  ],
+  [
+    'Coordinate local credit limits',
+    'I did not approve credit or own sales targets.',
+    '',
+    'unverified',
+  ],
+  [
+    '设计牡蛎监测方案',
+    '绘制牡蛎分布图并设计潮汐闸门试点。',
+    '设计牡蛎监测方案',
+    'transferable',
+  ],
+])('prevents invented responsibility for %s', (jd, cv, sharedAction, match) => {
+  const guarded = groundStage(
+    {
+      match: 'direct',
+      question: 'How did you do it?',
+      hypothesis: 'unsupported',
+    },
+    jd,
+    cv,
+    sharedAction,
+    'How would you begin?',
+    false,
+  );
+  expect(guarded.match).toBe(match);
+  expect(guarded.question).toBe('How would you begin?');
+  expect(guarded.hypothesis).not.toBe('unsupported');
+});
+it('preserves a supported specific career probe', () => {
+  const stage = {
+    match: 'direct' as const,
+    question: 'Which inputs did you reconcile?',
+    hypothesis: 'Check',
+  };
+  expect(
+    groundStage(
+      stage,
+      'Reconcile fund balances monthly',
+      'I reconcile fund balances daily.',
+      'reconcile fund balances',
+      'How would you begin?',
+      false,
+    ),
+  ).toEqual(stage);
+});

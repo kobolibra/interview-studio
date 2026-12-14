@@ -1666,6 +1666,9 @@ function SessionPanel({
   const [current, setCurrent] = useState(interview),
     [liveState, setLiveState] = useState<LiveState>('paused'),
     [message, setMessage] = useState(''),
+    [answerState, setAnswerState] = useState<'idle' | 'captured' | 'waiting'>(
+      'idle',
+    ),
     [voice, setVoice] = useState(false),
     [muted, setMuted] = useState(false),
     [partial, setPartial] = useState(''),
@@ -1798,6 +1801,8 @@ function SessionPanel({
       },
       add,
     );
+    setAnswerState('idle');
+    live.current.onAnswer = setAnswerState;
     live.current.onCaption = (speaker, text) =>
       setPartial(
         text
@@ -1886,7 +1891,11 @@ function SessionPanel({
               connecting: 'Connecting securely…',
               opening: 'Waiting for the first question…',
               listening: voice
-                ? 'Listening. Take your time.'
+                ? answerState === 'waiting'
+                  ? zh
+                    ? '等待面试官回应，麦克风发送已暂停'
+                    : 'Answer sent. Waiting for audio…'
+                  : 'Listening. Take your time.'
                 : 'Think it through. Make it yours.',
               speaking: 'Interviewer speaking',
               reconnecting: 'Restoring your conversation…',
@@ -1956,9 +1965,21 @@ function SessionPanel({
             </>
           ) : (
             <>
+              {voice &&
+                liveState === 'listening' &&
+                !muted &&
+                answerState === 'captured' && (
+                  <button
+                    className="primary"
+                    onClick={() => live.current?.finishAnswer()}
+                  >
+                    {zh ? '回答完毕，请继续' : 'Finish answer'}
+                  </button>
+                )}
               {voice && (
                 <button
                   disabled={
+                    answerState === 'waiting' ||
                     liveState === 'opening' ||
                     liveState === 'connecting' ||
                     liveState === 'reconnecting'

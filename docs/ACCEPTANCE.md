@@ -1,3 +1,19 @@
+# Spoken answers and source attribution · 14 December 2026
+
+[Observed runs with fictional inputs](audio-recovery-2026-12-14.json) cover five text-only cases and three designs with real provider audio. The Worker harness exercised constrained ephemeral credentials and the v1beta WebSocket. It generated a separate candidate voice, converted PCM from 24 to 16 kHz and streamed 40 ms frames with 30 trailing silent frames. No human microphone or local speaker was involved.
+
+| Case | Candidate frames | Explicit end | Follow-up chunks | Result |
+| --- | ---: | --- | ---: | --- |
+| English, automatic detection | 229 | No | 27 | Asked about steps for the dual-clock tracker |
+| Chinese | 303 | Yes | 50 | Asked about managing client expectations under constraints |
+| English after deliberate disconnect | 233 | Yes | 53 | Asked how the tracker mitigated delays |
+
+All three returned input transcription and a completed audio turn without a text nudge. The last test closed the socket after the first question, waited 1.5 seconds and used a new constrained credential with the latest resumable handle. The earlier echo test remains a failed test with a different stimulus. These results do not establish VPN reliability, an acoustic latency percentile, device compatibility or a real hour-long session. The Chinese output included unsolicited praise. A subsequent instruction discourages praise and asks for specific career evidence alongside scenarios. That final wording has automated coverage but was not rerun through the provider.
+
+The revised oyster case asks how the candidate would design monitoring from existing mapping. The denial of incident-management experience yielded a hypothetical migration incident. Direct evidence now requires the model to identify shared wording. This conservative check can downgrade valid paraphrases. Matching text alone cannot establish the candidate's true responsibility. All eight plans leaned on hypothetical questions. Review each against the original materials.
+
+The browser exposes Finish answer after input transcription. It stops sending microphone frames until audio returns, sends one end marker and, only after 9.5 seconds without a response, can ask for a follow-up once. At 25 seconds without audio it suspends and retains the transcript. Pauses alone do not trigger this behavior. Browser tests use simulated sockets. The 108 unit and gateway checks include a virtual-clock 90,000-frame scheduling test. The 30 Chromium checks cover desktop and mobile emulation. The Worker build and auth runtime checks also passed.
+
 # Application design and Live checks · 14 December 2026
 
 The [fixed fictional inputs and observed provider responses](provider-check-2026-12-14.json) are dated observations, not deterministic expected wording. The temporary diagnostic was separate from the owner login. It required a short-lived signature, accepted only predefined cases and returned no credentials. The test client used a Worker socket, not an end-user browser. The application still sends audio directly from the browser.

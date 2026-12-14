@@ -104,7 +104,9 @@ it('designs an unknown role through the authenticated SDK with approved document
     cvId: 'C1',
     match: 'transferable',
     hypothesis: 'verify',
-    question: x + ' example?',
+    question: 'How would you handle ' + x + '?',
+    sharedAction: '',
+    scenario: 'How would you plan ' + x + '?',
     clarify: x + ' role?',
     challenge: x + ' costs?',
     standard: 'ownership',
@@ -146,11 +148,13 @@ it('designs an unknown role through the authenticated SDK with approved document
   expect(r.status).toBe(200);
   expect(await r.json()).toEqual({
     ...output,
-    stages: output.stages.map(({ jdId, cvId, ...s }) => ({
-      ...s,
-      jdQuote: 'Maintain lighthouse',
-      cvQuote: 'marine safety',
-    })),
+    stages: output.stages.map(
+      ({ jdId, cvId, sharedAction, scenario, ...s }) => ({
+        ...s,
+        jdQuote: 'Maintain lighthouse',
+        cvQuote: 'marine safety',
+      }),
+    ),
   });
   expect(String(fetcher.mock.calls[0][1].body)).toContain('marine safety');
   expect(String(fetcher.mock.calls[0][1].body)).not.toContain('secret-note');
