@@ -32,15 +32,17 @@ export function EvidenceLink({
               ...op,
               requirements: op.requirements.map((r) =>
                 r.id === id
-                  ? { ...r, storyId: e.target.value || undefined }
+                  ? {
+                      ...r,
+                      confirmed: !!e.target.value || !!r.cvLine,
+                      storyId: e.target.value || undefined,
+                    }
                   : r,
               ),
             })
           }
         >
-          <option value="">
-            {zh ? '证据缺口 · 尚未关联' : 'Gap · no evidence linked'}
-          </option>
+          <option value="">{zh ? '未选择经历' : 'No story selected'}</option>
           {valid.map((s) => (
             <option key={s.id} value={s.id}>
               {s.title} · v{s.version}
@@ -60,7 +62,11 @@ export function EvidenceLink({
                 ...op,
                 requirements: op.requirements.map((r) =>
                   r.id === id
-                    ? { ...r, cvLine: e.target.value || undefined }
+                    ? {
+                        ...r,
+                        confirmed: !!e.target.value || !!r.storyId,
+                        cvLine: e.target.value || undefined,
+                      }
                     : r,
                 ),
               })

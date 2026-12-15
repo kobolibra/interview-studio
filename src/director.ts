@@ -73,8 +73,10 @@ export function focusLine(i: Interview) {
   );
 }
 // Match the selected responsibility, never the employer or title alone.
-function focusCase(i: Interview): [string, string] | undefined {
-  const quote = focusLine(i)?.quote;
+export function focusCase(
+  i: Interview,
+  quote = focusLine(i)?.quote,
+): [string, string] | undefined {
   if (
     !quote ||
     !['Hiring Manager', 'Domain / Technical', 'Case'].includes(i.round) ||
@@ -91,6 +93,45 @@ function focusCase(i: Interview): [string, string] | undefined {
       : [
           'Ten minutes before NAV publication, two systems disagree on valuation. What evidence would you need to recommend holding the release?',
           'If the break traces to a trade near the cut-off, which independent records would you check to establish the correct valuation date?',
+        ];
+  if (
+    /outsourc|offshor|vendor oversight|service levels?|外包|离岸活动|供应商监督|服务水平/i.test(
+      quote,
+    ) &&
+    !/middle.office|中台/i.test(quote)
+  )
+    return zh
+      ? [
+          '外包团队的月度服务指标全部达标，但客户连续报告同类差错。你会先用什么证据核对双方的说法？',
+          '如果供应商把重新打开的工单算作新请求，你会怎样重新定义指标并验证整改有效？',
+        ]
+      : [
+          'An outsourced team reports every monthly SLA as met, yet clients report recurring errors. What would you check first to reconcile those accounts?',
+          'The vendor counts reopened cases as new requests. How would you redesign the measure and verify remediation?',
+        ];
+  if (
+    /trade settlement|settlement fail|securities settlement|交易结算|证券交收|交收失败/i.test(
+      quote,
+    )
+  )
+    return zh
+      ? [
+          '临近交收截止时间，托管行的交易指令与前台记录不一致。你如何决定是否暂缓交收？',
+          '若延迟交收将影响当日现金头寸，你会依据什么安排升级和决策授权？',
+        ]
+      : [
+          'Near settlement cut-off, the custodian instruction conflicts with the trading desk record. How would you decide whether to hold settlement?',
+          'A delay would affect today’s cash position. How would you determine escalation and decision authority?',
+        ];
+  if (/new product|新产品|process improvement|流程改造|流程改进/i.test(quote))
+    return zh
+      ? [
+          '上线前最后一次演练发现一项异常只能手动处理。你会依据什么决定是否如期上线？',
+          '如果业务方坚持按期上线，你会如何界定临时控制的责任人和退出条件？',
+        ]
+      : [
+          'The final rehearsal reveals an exception that requires manual intervention. What evidence would drive your go-live decision?',
+          'If the sponsor insists on launch, how would you define ownership and exit criteria for the temporary control?',
         ];
   if (/onboard|kyc|尽职调查|客户准入|开户/i.test(quote))
     return zh
@@ -356,7 +397,14 @@ export function nextQuestion(i: Interview, answer: string) {
         ? [3, 2, 1, 5, 0, 4]
         : [0, 1, 2, 3, 4, 5];
   for (const k of order) if (!gaps[k].turn) options.push(gaps[k].question);
-  if (scenario) options.splice(Math.min(1, options.length), 0, scenario[1]);
+  if (scenario)
+    options.splice(
+      i.mode === 'Focused Drill' && answer.trim().length >= (zh ? 10 : 40)
+        ? 0
+        : Math.min(1, options.length),
+      0,
+      scenario[1],
+    );
   if (i.mode !== 'Focused Drill' && i.mode !== 'Story Rehearsal') {
     for (const r of i.snapshot.opportunity.requirements.filter(
       (r) => r.confirmed && r.id !== i.focusId,

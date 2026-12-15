@@ -1,3 +1,6 @@
+import { guestOpening, guestNext } from './localInterview';
+import { RoleWorkspace } from './RoleWorkspace';
+import { focusOptions, roleMap } from './roleMap';
 import { StudioEntry } from './StudioEntry';
 import {
   currentSession,
@@ -7,13 +10,13 @@ import {
 } from './journey';
 import { DesignPanel, DesignReport, sharing } from './DesignPanel';
 import { planRequirements } from './blueprint';
-import { Launch, Dossier, MaterialBrief, Steps } from './Launch';
+import { Launch, MaterialBrief, Steps } from './Launch';
 import { ResponseNotes } from './PracticeDesk';
 import { profile, general, evidenceTopic } from './profiles';
 import { VoiceReport } from './VoiceReport';
-import { ReviewGuide, Preparation } from './ReviewGuide';
+import { ReviewGuide } from './ReviewGuide';
 import { adaptiveTarget, nextQuestion, reviewSignals } from './director';
-import { EvidenceLink, Comparisons } from './evidence';
+import { Comparisons } from './evidence';
 import { GatewayStatus, useGateway } from './Gateway';
 import { providerInput, consentText } from './privacy';
 import React, { useEffect, useRef, useState } from 'react';
@@ -26,7 +29,6 @@ import {
   Library,
   Settings,
   Plus,
-  ArrowUpRight,
   Check,
   Mic,
   MicOff,
@@ -77,6 +79,7 @@ function App() {
   const leaveReady = useRef(false);
   const [editor, setEditor] = useState<Opportunity | 'new' | null>(null),
     dirty = useRef(false),
+    [initialFocus, setInitialFocus] = useState(''),
     [planning, setPlanning] = useState<Interview | null>(null),
     [page, setPage] = useState('Overview'),
     [rawOps, setOps] = useState<Opportunity[]>([]),
@@ -177,7 +180,7 @@ function App() {
     design = false,
   ) {
     if (!op) return;
-    // A focus confirmed in Setup belongs to this snapshot only.
+    // Only a deliberately selected excerpt is added to the basic session scope.
     const source = {
       ...op,
       requirements: op.requirements.map((r) =>
@@ -262,6 +265,7 @@ function App() {
   const beginRole = (role?: Opportunity) => {
     origin.current = page;
     setPage('Studio');
+    if (!role) setInitialFocus('');
     setEditor(role ?? 'new');
     setNotice('');
   };
@@ -278,15 +282,17 @@ function App() {
     dirty.current = false;
     setActive(null);
     setPlanning(null);
+    setInitialFocus('');
     setEditor(p === 'Studio' ? 'new' : null);
     if (p === 'Studio') origin.current = 'Overview';
     setPage(p);
     setReport(null);
     setNotice('');
   };
-  const setupRole = (o: Opportunity) => {
+  const setupRole = (o: Opportunity, focusId = '') => {
     if (!discard()) return;
     dirty.current = false;
+    setInitialFocus(focusId);
     setSelected(o.id);
     setPage('Studio');
     setEditor(null);
@@ -506,150 +512,23 @@ function App() {
                     ))}
                   </div>
                   {op && (
-                    <Dossier
-                      edit={() => beginRole(op)}
+                    <RoleWorkspace
+                      key={op.id}
                       op={op}
-                      t={t}
                       sessions={sessions}
+                      stories={stories}
+                      zh={zh}
+                      edit={() => beginRole(op)}
                       open={openSession}
-                      start={() => (op ? setupRole(op) : go('Studio'))}
+                      start={(id) => setupRole(op, id)}
+                      save={async (o) => {
+                        await saveOp(o);
+                      }}
+                      remove={async () => {
+                        await db.opportunities.delete(op.id);
+                        await refresh();
+                      }}
                     />
-                  )}
-                  {op && (
-                    <div className="detailgrid">
-                      <section>
-                        <details open>
-                          <summary>
-                            {t('Original job description', '原始职位描述')}
-                          </summary>
-                          <div className="sourcequote">
-                            {op.jd ||
-                              t('No description added.', '未添加描述。')}
-                          </div>
-                        </details>
-                        <details>
-                          <summary>{t('Resume snapshot', '简历快照')}</summary>
-                          <div className="sourcequote">
-                            {op.resume || t('No resume added.', '未添加简历。')}
-                          </div>
-                        </details>
-                        <div className="sectionhead">
-                          <h2>{t('Requirement evidence', '岗位要求证据')}</h2>
-                          <span className="tag">
-                            {t(
-                              'Source extraction · review required',
-                              '原文提取 · 待核对',
-                            )}
-                          </span>
-                        </div>
-                        <p className="muted">
-                          {t(
-                            'Check each excerpt against the original JD. Confirm only genuine requirements.',
-                            '请对照原始职位描述核实以下摘录，仅确认真实的岗位要求。',
-                          )}
-                        </p>
-                        {op.requirements.map((r) => (
-                          <div className="requirement" key={r.id}>
-                            <label>
-                              <input
-                                type="checkbox"
-                                checked={r.confirmed}
-                                onChange={() =>
-                                  saveOp({
-                                    ...op,
-                                    requirements: op.requirements.map((x) =>
-                                      x.id === r.id
-                                        ? { ...x, confirmed: !x.confirmed }
-                                        : x,
-                                    ),
-                                  })
-                                }
-                              />
-                              <span>
-                                {r.text}
-                                <small>
-                                  {t(
-                                    'Explicit · JD original',
-                                    '显式 · JD 原文',
-                                  )}
-                                </small>
-                              </span>
-                            </label>
-                            {r.confirmed && (
-                              <EvidenceLink
-                                op={op}
-                                id={r.id}
-                                stories={stories}
-                                save={async (o) => {
-                                  await saveOp(o);
-                                }}
-                                zh={zh}
-                              />
-                            )}
-                          </div>
-                        ))}
-                        <Research
-                          op={op}
-                          save={async (o) => {
-                            await saveOp(o);
-                          }}
-                        />
-                      </section>
-                      <aside className="contextpanel">
-                        <h3>{t('Optional preparation', '选做准备')}</h3>
-                        <p className="muted">
-                          {t(
-                            'Link stories to individual requirements for focused practice. You can start a full interview without this step.',
-                            '可为具体要求关联经历，便于专项练习。直接开始整场面试无需完成此项。',
-                          )}
-                        </p>
-                        <Preparation op={op} stories={stories} zh={zh} />
-                        {(op.jobFunction ||
-                          op.domain !== 'General professional') && (
-                          <p className="muted">
-                            {t(
-                              'Previous local practice settings',
-                              '原本地练习设置',
-                            )}{' '}
-                            ·{' '}
-                            {[op.domain, op.jobFunction]
-                              .filter(Boolean)
-                              .join(' · ')}{' '}
-                            <button
-                              className="textbutton"
-                              onClick={() =>
-                                saveOp({
-                                  ...op,
-                                  domain: 'General professional',
-                                  jobFunction: undefined,
-                                })
-                              }
-                            >
-                              {t('Use automatic matching', '恢复自动匹配')}
-                            </button>
-                          </p>
-                        )}
-                        <button
-                          className="danger textbutton"
-                          onClick={async () => {
-                            if (
-                              confirm(
-                                t(
-                                  'Delete this role? Historical session snapshots remain.',
-                                  '删除此岗位？历史训练快照仍会保留。',
-                                ),
-                              )
-                            ) {
-                              await db.opportunities.delete(op.id);
-                              await refresh();
-                            }
-                          }}
-                        >
-                          <Trash2 size={16} />
-                          {t('Delete role', '删除岗位')}
-                        </button>
-                      </aside>
-                    </div>
                   )}
                 </>
               )}
@@ -781,6 +660,7 @@ function App() {
                         key={op.id}
                         edit={() => beginRole(op)}
                         t={t}
+                        initialFocus={initialFocus}
                         application={op}
                         start={start}
                       />
@@ -1157,7 +1037,7 @@ function App() {
           )}
         </main>
         <footer>
-          Next Journey <span>Interview Studio · 2026.12.14</span>
+          Next Journey <span>Interview Studio · 2026.12.15</span>
         </footer>
       </div>
       {modal && (
@@ -1366,6 +1246,9 @@ function RoleEditor({
         <label>
           {t('Seniority', '职级')}
           <select name="level" defaultValue={initial?.level}>
+            <option value="Unspecified">
+              {t('Use job description', '以 JD 为准')}
+            </option>
             <option value="Individual contributor">
               {zh ? '独立贡献者' : 'Individual contributor'}
             </option>
@@ -1457,8 +1340,8 @@ function RoleEditor({
       {initial && (
         <p className="muted">
           {t(
-            'Past interviews keep their original materials. Changed JD lines need confirmation again. Replacing your résumé clears its evidence links.',
-            '历史面试保留原始材料。改动的 JD 条目需重新确认，更换简历会清除简历证据关联。',
+            'Past interviews keep their original materials. Edited JD excerpts are regrouped automatically. Replacing your résumé clears its evidence links.',
+            '历史面试保留原始材料。改动的 JD 条目会自动重新归类，更换简历会清除简历证据关联。',
           )}
         </p>
       )}
@@ -1533,105 +1416,32 @@ function StoryForm({ save }: { save: (s: Story) => Promise<void> }) {
     </form>
   );
 }
-function Research({
-  op,
-  save,
-}: {
-  op: Opportunity;
-  save: (o: Opportunity) => Promise<void>;
-}) {
-  return (
-    <section className="research">
-      <h2>Company research</h2>
-      <p className="muted">
-        Manual sources only. No live search or claims of real interview
-        questions.
-      </p>
-      {op.sources.map((s) => (
-        <article key={s.id}>
-          <span className="tag">{s.kind}</span>
-          <h3>{s.title}</h3>
-          <p>{s.text}</p>
-          {/^https?:\/\//.test(s.url) && (
-            <a href={s.url} target="_blank" rel="noreferrer">
-              Source <ArrowUpRight size={14} />
-            </a>
-          )}
-        </article>
-      ))}
-      <details>
-        <summary>Add research source</summary>
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const el = e.currentTarget;
-            const f = new FormData(el);
-            await save({
-              ...op,
-              sources: [
-                ...op.sources,
-                {
-                  id: uid(),
-                  title: String(f.get('title')),
-                  url: String(f.get('url')),
-                  text: String(f.get('text')),
-                  kind: String(f.get('kind')) as 'official',
-                },
-              ],
-            });
-            el.reset();
-          }}
-        >
-          <label>
-            Title
-            <input required name="title" />
-          </label>
-          <label>
-            Source URL
-            <input name="url" type="url" />
-          </label>
-          <label>
-            Evidence type
-            <select name="kind">
-              <option value="official">Official source</option>
-              <option value="experience">Public experience</option>
-              <option value="hypothesis">Hypothesis · unverified</option>
-            </select>
-          </label>
-          <label>
-            Source notes
-            <textarea required name="text" />
-          </label>
-          <button>Add source</button>
-        </form>
-      </details>
-    </section>
-  );
-}
 function Setup({
+  initialFocus,
   edit,
   t,
   application,
   start,
 }: {
   edit: () => void;
+  initialFocus: string;
   application: Opportunity;
   t: (a: string, b: string) => string;
   start: (config: any, design: boolean) => void;
 }) {
   const gateway = useGateway();
 
-  const [focus, setFocus] = useState('');
-  const choices = application.requirements
-    .filter(
-      (r) =>
-        r.kind === 'explicit' &&
-        r.quote === r.text &&
-        r.quote.trim() &&
-        r.quote.length <= 2000 &&
-        application.jd.includes(r.quote),
-    )
-    .sort((a, b) => Number(b.confirmed) - Number(a.confirmed));
+  const [focus, setFocus] = useState(initialFocus);
+  const zh = t('en', 'zh') === 'zh';
+  const groups = React.useMemo(
+    () => roleMap(application, zh),
+    [application, zh],
+  );
+  const choices = focusOptions(application, zh, groups);
+  const explicit = application.requirements.find(
+    (r) => r.id === focus && groups.some((g) => g.lines.includes(r)),
+  );
+  if (explicit && !choices.includes(explicit)) choices.push(explicit);
   const selectedLine = choices.find((r) => r.id === focus);
   useEffect(() => {
     if (!selectedLine) setFocus('');
@@ -1677,7 +1487,7 @@ function Setup({
             <option value="">{t('Whole role', '岗位全貌')}</option>
             {choices.map((r) => (
               <option key={r.id} value={r.id}>
-                {r.quote}
+                {groups.find((g) => g.primary === r)?.title ?? r.quote}
               </option>
             ))}
           </select>
@@ -1685,21 +1495,15 @@ function Setup({
         {selectedLine && (
           <div className="focusCheck" key={focus}>
             <p>{selectedLine.quote}</p>
-            {!selectedLine.confirmed && (
-              <label className="checklabel">
-                <input type="checkbox" required />
-                {t(
-                  'Confirm this JD requirement for this interview only',
-                  '仅为本场面试确认这条岗位要求',
-                )}
-              </label>
-            )}
           </div>
         )}
         <div className="formgrid">
           <label>
             {t('Practice mode', '训练模式')}
-            <select name="mode">
+            <select
+              name="mode"
+              defaultValue={initialFocus ? 'Focused Drill' : 'Full Simulation'}
+            >
               {[
                 'Full Simulation',
                 'Coaching',
@@ -1798,8 +1602,8 @@ function Setup({
         <p className="choiceNote">
           {guest
             ? t(
-                'Text practice runs locally. Select a JD excerpt above to focus your questions.',
-                '本地文字练习不调用 AI。可在上方选择一条 JD 原文作为训练重点。',
+                'Local text practice uses JD topics and rule-based follow-ups. Your résumé is stored only.',
+                '本地文字练习按 JD 主题和规则追问。简历仅保存，不做 AI 分析。',
               )
             : gateway?.text
               ? t(
@@ -2012,7 +1816,7 @@ function SessionPanel({
       add({
         id: uid(),
         speaker: 'interviewer',
-        text: starterQuestion(cur.current),
+        text: guest ? guestOpening(cur.current) : starterQuestion(cur.current),
         at: Date.now(),
       });
     setLiveState('listening');
@@ -2155,8 +1959,8 @@ function SessionPanel({
                           ? '语音面试会根据你的回答追问，离线文字模式使用已生成的方案。'
                           : 'Voice adapts to your answers. Offline text uses the saved plan.'
                         : zh
-                          ? '当前未生成方案。语音面试使用已确认的 JD 条目，不会发送简历原文。'
-                          : 'Without a plan, voice uses confirmed JD excerpts and excludes résumé text.'
+                          ? '当前未生成方案。语音面试只使用已选 JD 条目，不会发送简历原文。'
+                          : 'Basic voice uses only selected JD excerpts and excludes résumé text.'
                       : zh
                         ? '本地文字练习可用，语音需要登录并启用 AI。'
                         : 'Voice requires owner sign-in and an enabled gateway. Local practice is available.'
@@ -2412,7 +2216,9 @@ function SessionPanel({
             if (!answer.trim()) return;
             const at = Date.now();
             draft('offlineDraft', '');
-            const question = nextQuestion(cur.current, answer);
+            const question = guest
+              ? guestNext(cur.current, answer)
+              : nextQuestion(cur.current, answer);
             const turns: Turn[] = [
               ...cur.current.turns,
               { id: uid(), speaker: 'candidate', text: answer.trim(), at },
@@ -2618,7 +2424,7 @@ function Report({
                       !i.snapshot.opportunity.requirements.some(
                         (r) => r.confirmed,
                       )
-                    ? 'No confirmed requirement'
+                    ? 'Assessment needs an AI plan or a selected topic'
                     : 'Request evidence assessment'}
             </button>
           )}
@@ -2704,7 +2510,9 @@ function Report({
           {i.status === 'ended' && !i.prepared && (
             <ResponseNotes i={i} retry={rehearse} />
           )}
-          {i.status === 'ended' && <ReviewGuide i={i} />}
+          {i.status === 'ended' && !assessment && (
+            <ReviewGuide i={i} retry={rehearse} />
+          )}
           <VoiceReport session={i} />
           {(i.voiceDraft || i.offlineDraft) && (
             <details className="reviewGuide">
@@ -2771,37 +2579,39 @@ function Report({
           </button>
         </section>
         <aside className="contextpanel">
-          <h3>{t('Assessment standard', '评估标准')}</h3>
-          <p>{t('Behavior anchors', '行为锚定量表')} · bars-1.0</p>
-          {anchors.map(([n, text]) => (
-            <div className="anchor" key={n}>
-              <strong>{n}</strong>
-              <p>
-                {zh
-                  ? [
-                      '只有结论，缺少个人行动和依据。',
-                      '有部分细节，个人责任或结果仍不清楚。',
-                      '个人行动具体，理由清楚，结果有依据。',
-                      '能说明取舍，有可信证据和反思。',
-                      '能处理复杂判断、验证备选方案，并用证据说明可迁移的经验。',
-                    ][Number(n) - 1]
-                  : text}
-              </p>
+          <details>
+            <summary>{t('Assessment standard', '评估标准')}</summary>
+            <p>{t('Behavior anchors', '行为锚定量表')} · bars-1.0</p>
+            {anchors.map(([n, text]) => (
+              <div className="anchor" key={n}>
+                <strong>{n}</strong>
+                <p>
+                  {zh
+                    ? [
+                        '只有结论，缺少个人行动和依据。',
+                        '有部分细节，个人责任或结果仍不清楚。',
+                        '个人行动具体，理由清楚，结果有依据。',
+                        '能说明取舍，有可信证据和反思。',
+                        '能处理复杂判断、验证备选方案，并用证据说明可迁移的经验。',
+                      ][Number(n) - 1]
+                    : text}
+                </p>
+              </div>
+            ))}
+            <div className="notice">
+              {t(
+                'Not assessed means the topic was not tested. Insufficient evidence means the answer did not support a score. Scores require a quote, timestamp and role requirement.',
+                '未评估表示没有考察该项。证据不足表示已有回答无法支持评分。评分必须关联原话、时间与岗位要求。',
+              )}
             </div>
-          ))}
-          <div className="notice">
-            {t(
-              'Not assessed means the topic was not tested. Insufficient evidence means the answer did not support a score. Scores require a quote, timestamp and role requirement.',
-              '未评估表示没有考察该项。证据不足表示已有回答无法支持评分。评分必须关联原话、时间与岗位要求。',
-            )}
-          </div>
-          <h3>{t('Comparison rules', '比较规则')}</h3>
-          <p>
-            {t(
-              'Compare matching competencies, requirements, difficulty and rubric versions only.',
-              '仅比较相同能力、职责、难度和量表版本的记录。',
-            )}
-          </p>
+            <h3>{t('Comparison rules', '比较规则')}</h3>
+            <p>
+              {t(
+                'Compare matching competencies, requirements, difficulty and rubric versions only.',
+                '仅比较相同能力、职责、难度和量表版本的记录。',
+              )}
+            </p>
+          </details>{' '}
         </aside>
       </div>
     </>

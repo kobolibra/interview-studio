@@ -73,3 +73,15 @@ export function currentSession(roles: Opportunity[], sessions: Interview[]) {
     return o && s.status !== 'ended' && journey(o, [s]).pending;
   });
 }
+
+export function levelLabel(level: string, t: Words) {
+  const labels: Record<string, string> = {
+    'Individual contributor': '独立贡献者',
+    Manager: '经理',
+    'Senior leader': '高级管理者',
+    Executive: '高管',
+  };
+  return level === 'Unspecified'
+    ? t('Seniority from JD', '职级以 JD 为准')
+    : t(level, labels[level] ?? level);
+}

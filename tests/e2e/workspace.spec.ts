@@ -34,8 +34,8 @@ test('local preparation, practice, review and persistence', async ({
   await expect(
     page.getByRole('heading', { name: 'Transaction Banking Manager' }),
   ).toBeVisible();
-  await page.getByRole('checkbox').first().check();
-  await expect(page.getByText('Evidence check')).toBeVisible();
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await expect(page.locator('.roleAnalysis h2')).toBeVisible();
   await page.screenshot({
     path: `test-results/screens/${testInfo.project.name}-opportunity.png`,
     fullPage: true,
@@ -235,8 +235,12 @@ test('same industry, distinct job function and selected résumé evidence', asyn
   await page.getByLabel('Resume').fill('KYC case 12345');
   await page.getByRole('button', { name: 'Continue to setup' }).click();
   await page.getByRole('button', { name: /^Opportunities/ }).click();
-  await page.getByRole('checkbox').first().check();
-  await page.getByLabel('Verified résumé line').selectOption({ index: 1 });
+  await page.locator('.topic > summary').first().click();
+  await page.locator('.topicTools > summary').first().click();
+  await page
+    .getByLabel('Verified résumé line')
+    .first()
+    .selectOption({ index: 1 });
   await expect(
     page.getByText(/Practice topic · Financial crime/),
   ).toBeVisible();
@@ -274,7 +278,7 @@ test('role-specific review links source to practice and overview', async ({
     .fill('Develop institutional client relationships.');
   await page.getByRole('button', { name: 'Continue to setup' }).click();
   await page.getByRole('button', { name: /^Opportunities/ }).click();
-  await page.getByRole('checkbox').first().check();
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
   await page
     .getByRole('button', { name: 'Set up interview', exact: true })
     .click();
@@ -323,8 +327,12 @@ test('one role editor keeps historical snapshots and invalidates stale evidence'
   await page.locator('[name=resume]').fill('Managed client migrations.');
   await click('Continue to setup');
   await click(/^Opportunities/);
-  await page.getByRole('checkbox').first().check();
-  await page.getByLabel('Verified résumé line').selectOption({ index: 1 });
+  await page.locator('.topic > summary').first().click();
+  await page.locator('.topicTools > summary').first().click();
+  await page
+    .getByLabel('Verified résumé line')
+    .first()
+    .selectOption({ index: 1 });
   await click('Set up interview');
   await click('Practise without an AI plan');
   await click('Save & leave');
@@ -337,9 +345,10 @@ test('one role editor keeps historical snapshots and invalidates stale evidence'
   await click('Continue to setup');
   await expect(page.locator('.setupRole')).toContainText('Custody lead');
   await click(/^Opportunities/);
-  await expect(page.getByRole('checkbox').first()).toBeChecked();
-  await expect(page.getByLabel('Verified résumé line')).toHaveValue('');
-  await expect(page.getByRole('checkbox').nth(1)).not.toBeChecked();
+  await page.locator('.topic > summary').first().click();
+  await page.locator('.topicTools > summary').first().click();
+  await expect(page.getByLabel('Verified résumé line').first()).toHaveValue('');
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
   const records = await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve) => {
       const r = indexedDB.open('next-journey-interview-studio');
@@ -381,9 +390,7 @@ test('session-only focus, captions off, pause, retry comparison and a second rol
   await page
     .getByLabel('Practice focus')
     .selectOption({ label: 'Handle NAV exceptions.' });
-  await button('Practise without an AI plan').click();
-  await expect(page.locator('.setup')).toBeVisible();
-  await page.getByLabel(/Confirm this JD/).check();
+  await expect(page.locator('.setup input[type=checkbox]')).toHaveCount(0);
   await button('Practise without an AI plan').click();
   await page.getByLabel('Show transcript').uncheck();
   await button('Use offline text').click();
@@ -435,4 +442,55 @@ test('session-only focus, captions off, pause, retry comparison and a second rol
     .filter({ hasText: 'Example Custody' })
     .click();
   await expect(page.locator('.requirement input:checked')).toHaveCount(0);
+});
+import { bilingual } from '../bilingual';
+test('bilingual role analysis goes directly to a drill without any JD checklist', async ({
+  page,
+}, info) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '中文' }).click();
+  const click = (name: string | RegExp) =>
+    page.getByRole('button', { name, exact: typeof name === 'string' }).click();
+  await click('准备面试');
+  await page.locator('[name=company]').fill('Example Funds');
+  await page.locator('[name=role]').fill('Middle Office Lead');
+  await page.locator('[name=jd]').fill(bilingual);
+  await click('继续设置面试');
+  await expect(page.locator('[name=focusId] option')).toHaveCount(15);
+  await click(/^目标岗位/);
+  await expect(page.locator('.topic')).toHaveCount(14);
+  await expect(page.locator('.roleAnalysis')).not.toContainText(
+    'Required Qualifications',
+  );
+  await expect(page.locator('.roleAnalysis')).toContainText('基金从业资格');
+  await expect(page.locator('.roleAnalysis')).toContainText('ETF');
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await page.getByText('外包监督与服务水平管理', { exact: true }).click();
+  await expect(page.locator('.topic[open] blockquote')).toHaveCount(2);
+  await page.screenshot({
+    path: 'test-results/screens/' + info.project.name + '-role-map.png',
+    fullPage: true,
+  });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await expect(page.locator('.topic[open] button')).toHaveCount(1);
+  await click('原始材料');
+  await expect(page.locator('.workspaceFiles .sourcequote').first()).toHaveText(
+    bilingual,
+  );
+  await expect(page.getByText('删除岗位')).toBeVisible();
+  await click('面试记录');
+  await expect(page.locator('.roleHistory button')).toHaveCount(0);
+  await click('岗位分析');
+  await expect(page.getByText('删除岗位')).toBeHidden();
+  await click('练习此项');
+  await expect(page.locator('[name=mode]')).toHaveValue('Focused Drill');
+  await expect(page.locator('.focusCheck')).toContainText('监督离岸');
+  await expect(page.locator('.setup input[type=checkbox]')).toHaveCount(0);
+  await expect(page.locator('.fileBrief')).toContainText(
+    'Required Qualifications',
+  );
 });

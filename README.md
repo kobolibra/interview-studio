@@ -2,7 +2,9 @@
 
 An independent, local-first interview preparation workspace. Original React/TypeScript UI with source-backed opportunity files, confirmed STAR(R) stories, private Gemini Live gateway and evidence-validated review.
 
-**Status: engineering preview, not production acceptance.** Local workflows have automated browser coverage. Real Gemini access, free billing, acoustic latency, 60-minute sessions and physical Safari/Android/iPhone compatibility are not verified. The Worker refuses all requests until Google sign-in is configured; AI is disabled by default. No production Next Journey resources were modified.
+[Workflow, research and validation · 2026-12-15](docs/PRODUCT_REVIEW.md)
+
+Guest text practice runs locally. AI routes require owner authentication, explicit sharing and an enabled gateway. The checked-in configuration defaults to AI off. Physical audio and long-session acceptance remain open.
 
 ## Run locally
 
@@ -21,7 +23,7 @@ The browser test configuration uses installed Google Chrome. It emulates a mobil
 ## What is implemented
 
 - Five primary sections plus Settings; responsive, keyboard-operable forms and native modal focus containment.
-- Separate opportunities, source JD extraction/confirmation, resume snapshots and typed manual company research sources.
+- Separate opportunities, optional JD topic drills and source references, resume snapshots and typed manual company research sources.
 - STAR(R) story provenance and confirmation, version numbers, immutable session snapshots.
 - IndexedDB persistence, validated transactional JSON import, export and deletion. No seed data masquerades as user history.
 - Offline text rehearsal, transcripts, pause/save/resume, review, reflections and re-practice. Offline prompts are deterministic, clearly labeled and do not claim AI intelligence.

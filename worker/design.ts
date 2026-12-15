@@ -1,3 +1,4 @@
+import { isHeading } from '../src/roleMap';
 import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
 import {
@@ -13,7 +14,8 @@ export function sourceIndex(text: string, prefix: string) {
   const index = new Map<string, string>();
   for (const part of text.split(/\n|(?<=[。！？；;])|(?<=[.!?])\s+/u)) {
     for (const chunk of part.match(/.{1,390}/gsu) ?? []) {
-      if (chunk.trim()) index.set(prefix + (index.size + 1), chunk.trim());
+      if (chunk.trim() && !(prefix === 'J' && isHeading(chunk)))
+        index.set(prefix + (index.size + 1), chunk.trim());
     }
   }
   return index;
@@ -100,11 +102,19 @@ export function groundStage<
           : 'Verify personal scope. The cited text does not establish ownership of this responsibility.',
   };
 }
+export function interviewSources(
+  input: ReturnType<typeof designRequest.parse>,
+) {
+  validateDocs(input.documents);
+  const { focus, jd, resume } = input.documents;
+  const scoped = input.mode === 'Focused Drill' && focus ? focus : jd;
+  const lookup = sourceIndex(scoped, 'J');
+  if (!lookup.size) throw Error('No interviewable JD text');
+  return { jd: lookup, cv: sourceIndex(resume, 'C') };
+}
 export async function design(raw: unknown, key: string, model: string) {
   const input = designRequest.parse(raw);
-  validateDocs(input.documents);
-  const jd = sourceIndex(input.documents.jd, 'J'),
-    cv = sourceIndex(input.documents.resume, 'C');
+  const { jd, cv } = interviewSources(input);
   const catalog = Array.from([...jd, ...cv], ([id, line]) => [
     id,
     line.length > 120 ? line.slice(0, 60) + '…' + line.slice(-40) : line,

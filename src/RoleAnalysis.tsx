@@ -1,0 +1,171 @@
+import type { Opportunity, Interview, Story } from './domain';
+import { roleMap } from './roleMap';
+import { journey } from './journey';
+import { EvidenceLink } from './evidence';
+import { ArrowRight } from 'lucide-react';
+
+export function RoleAnalysis({
+  op,
+  sessions,
+  stories,
+  save,
+  zh,
+  practice,
+}: {
+  op: Opportunity;
+  sessions: Interview[];
+  stories: Story[];
+  zh: boolean;
+  save: (o: Opportunity) => Promise<void>;
+  practice: (id: string) => void;
+}) {
+  const t = (en: string, cn: string) => (zh ? cn : en);
+  const groups = roleMap(op, zh);
+  const { plan: source, latest } = journey(op, sessions);
+  const plan = source?.prepared;
+  const sections = [
+    ['work', t('Responsibilities', '核心职责')],
+    ['criteria', t('Experience and qualifications', '任职条件')],
+    ['preferred', t('Preferred experience', '优先条件')],
+  ] as const;
+  return (
+    <section className="roleAnalysis">
+      <h2>{t('What this role requires', '岗位看重什么')}</h2>
+      {plan && source && (
+        <section className="planLinks briefResult">
+          <h3>
+            {plan.design.jobFunction} · {plan.design.industry}
+          </h3>
+          <p>{plan.design.mission}</p>
+          <h3>{t('Interview focus', '面试重点')}</h3>
+          <p>
+            {source.id === latest?.id
+              ? t('Session plan', '本场方案')
+              : t('Earlier plan', '往期方案')}{' '}
+            · {new Date(source.created).toLocaleString()} ·{' '}
+            {t('Fit hypotheses only', '匹配判断有待验证')}
+          </p>
+          {plan.design.stages.map((s, n) => (
+            <details key={n}>
+              <summary>
+                {s.competency}
+                <small>
+                  {s.match === 'direct'
+                    ? t('Direct evidence', '直接相关')
+                    : s.match === 'transferable'
+                      ? t('Transferable', '可迁移')
+                      : t('Unverified', '尚无充分证据')}
+                </small>
+              </summary>
+              <p>{s.hypothesis}</p>
+              <blockquote>JD · {s.jdQuote}</blockquote>
+              {s.cvQuote && (
+                <blockquote>
+                  {t('Résumé', '简历')} · {s.cvQuote}
+                </blockquote>
+              )}
+            </details>
+          ))}
+        </section>
+      )}
+      <p className="mapNote">
+        {t(
+          'Local grouping of JD excerpts. Expand a topic to see the wording or practise it.',
+          '根据 JD 在本机归类。展开主题可查看原文或针对该项练习。',
+        )}
+      </p>
+      <div className="themeGrid">
+        {sections.map(([kind, name]) => {
+          const rows = groups.filter((g) => g.section === kind);
+          if (!rows.length) return null;
+          return (
+            <section className="themeSection" key={kind}>
+              <h3>{name}</h3>
+              {rows.map((g) => (
+                <details className="topic" key={g.primary.id}>
+                  <summary>
+                    <span>
+                      {g.title}
+                      {g.preference && <small>{g.preference}</small>}
+                    </span>
+                  </summary>
+                  <div className="topicSource">
+                    {[g.primary, ...g.lines.filter((r) => r !== g.primary)].map(
+                      (r) => (
+                        <blockquote key={r.id}>{r.quote}</blockquote>
+                      ),
+                    )}
+                    <button
+                      type="button"
+                      className="textbutton"
+                      onClick={() => practice(g.primary.id)}
+                    >
+                      {t('Practise this topic', '练习此项')}
+                      <ArrowRight size={14} />
+                    </button>
+                    {g.lines.map((r) => (
+                      <div key={r.id}>
+                        {((r === g.primary &&
+                          (op.resume.trim() || stories.length > 0)) ||
+                          r.confirmed) && (
+                          <details className="topicTools">
+                            <summary>
+                              {t('Link an experience', '关联个人经历')}
+                              {r.storyId || r.cvLine
+                                ? t(' · Linked', ' · 已关联')
+                                : ''}
+                            </summary>
+                            <EvidenceLink
+                              op={op}
+                              id={r.id}
+                              stories={stories}
+                              save={save}
+                              zh={zh}
+                            />
+                            {r.confirmed && (
+                              <button
+                                className="textbutton"
+                                onClick={() =>
+                                  save({
+                                    ...op,
+                                    requirements: op.requirements.map((x) =>
+                                      x.id === r.id
+                                        ? {
+                                            ...x,
+                                            confirmed: false,
+                                            cvLine: undefined,
+                                            storyId: undefined,
+                                          }
+                                        : x,
+                                    ),
+                                  })
+                                }
+                              >
+                                {t(
+                                  'Remove from basic practice',
+                                  '从基础练习中移除',
+                                )}
+                              </button>
+                            )}
+                          </details>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              ))}
+            </section>
+          );
+        })}
+      </div>
+      {!groups.length && (
+        <p>
+          {t(
+            'See the JD in Materials. You can still design an interview from the full text.',
+            '请在原始材料中查看完整 JD。仍可使用全文定制面试。',
+          )}
+        </p>
+      )}
+    </section>
+  );
+}

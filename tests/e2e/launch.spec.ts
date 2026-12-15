@@ -154,7 +154,9 @@ for (const zh of [false, true])
         })
         .first()
         .click();
-      await expect(page.locator('.facts')).toContainText(String(resume.length));
+      await expect(page.locator('.facts')).toContainText(
+        t('Résumé attached', '已附简历'),
+      );
       await expect(page.locator('.sessionLine')).toContainText(
         t('Résumé in plan', '方案已使用简历'),
       );
@@ -166,6 +168,13 @@ for (const zh of [false, true])
           /Not attached|未附简历|Business domain|业务领域|Job function|岗位职能/,
         ),
       ).toHaveCount(0);
+      await snap('role');
+      await check();
+      await button(t('Interviews', '面试记录')).click();
+      await expect(page.locator('.roleHistory button')).toHaveCount(1);
+      await expect(page.locator('.roleHistory button')).toContainText(
+        t('Résumé in plan', '方案已使用简历'),
+      );
       await button(t('New interview', '另开一场')).click();
       await expect(page.locator('.fileBrief')).toContainText(resume);
       await button(t('Studio', '训练室')).click();

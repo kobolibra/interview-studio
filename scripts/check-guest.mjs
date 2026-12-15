@@ -35,7 +35,7 @@ try {
     await page.goto(url);
     await button('Local practice').click();
     await page.getByLabel('Company').fill('Example Funds');
-    await page.getByLabel('Role').fill('Institutional Client Service');
+    await page.locator('[name=role]').fill('Institutional Client Service');
     await page
       .getByLabel('Original job description')
       .fill('Coordinate onboarding.\nHandle NAV exceptions.');
@@ -44,7 +44,7 @@ try {
     await page
       .getByLabel('Practice focus')
       .selectOption({ label: 'Handle NAV exceptions.' });
-    await page.getByLabel(/Confirm this JD/).check();
+    assert.equal(await page.locator('.setup input[type=checkbox]').count(), 0);
     await button('Start text practice').click();
     await page.getByText(/NAV publication/).waitFor();
     const answer = page.getByLabel('Your response');
@@ -126,6 +126,61 @@ try {
     console.log(
       width,
       'clean Studio re-entry, role reuse, second role isolation, original report verified',
+    );
+    await button('Studio').click();
+    await blank();
+    await page.getByLabel('Company').fill('Example Operations');
+    await page.locator('[name=role]').fill('Middle Office Lead');
+    await page
+      .getByLabel('Original job description')
+      .fill(
+        [
+          'Oversee outsourced activity and monitor service levels.',
+          'Manage trade settlement.',
+          'Required Qualifications, Capabilities, And Skills',
+          'Hold AMAC qualification',
+        ].join('\n'),
+      );
+    await button('Continue to setup').click();
+    await button('Start text practice').click();
+    await page
+      .getByText(/monthly SLA/)
+      .first()
+      .waitFor();
+    await answer.fill(
+      'I would reconcile the customer reports with raw incident records.',
+    );
+    await button('Save response & continue').click();
+    await page
+      .getByText(/reopened cases/)
+      .first()
+      .waitFor();
+    await answer.fill('I would link repeat incidents to the original event.');
+    await button('Save response & continue').click();
+    await page
+      .getByText(/custodian instruction/)
+      .first()
+      .waitFor();
+    await button('End & review').click();
+    await page.getByRole('button', { name: /^Opportunities/ }).click();
+    await page
+      .locator('.tabs button')
+      .filter({ hasText: 'Example Operations' })
+      .click();
+    assert.equal(await page.locator('.topic').count(), 3);
+    await button('Interviews').click();
+    await snap('history');
+    await page.locator('.roleHistory button').click();
+    await page.locator('.turn').first().waitFor();
+    await page.locator('.reviewGuide button').last().click();
+    await answer.fill(
+      'I would compare unresolved cases before and after the change.',
+    );
+    await button('Submit & review').click();
+    await page.locator('.turn.candidate').first().waitFor();
+    console.log(
+      width,
+      'whole role, targeted follow-up, next responsibility, history and drill passed',
     );
     assert.deepEqual(errors, []);
     console.log(

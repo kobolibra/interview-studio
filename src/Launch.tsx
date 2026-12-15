@@ -1,4 +1,4 @@
-import { journey, sessionLabel, resumeLabel } from './journey';
+import { levelLabel, journey, sessionLabel, resumeLabel } from './journey';
 import {
   ArrowRight,
   AudioLines,
@@ -289,119 +289,11 @@ export function Launch({
     </div>
   );
 }
-export function Dossier({
-  edit,
-  op,
-  t,
-  sessions,
-  open,
-  start,
-}: {
-  edit: () => void;
-  op: Opportunity;
-  t: Words;
-  sessions: Interview[];
-  open: (i: Interview) => void;
-  start: () => void;
-}) {
-  const { plan: latest, pending, latest: recent } = journey(op, sessions);
-  const p = latest?.prepared;
-  return (
-    <section className="dossier">
-      <div className="dossierTop">
-        <div>
-          <div className="eyebrow">
-            {t('ROLE DETAILS', '岗位详情')} ·{' '}
-            {new Date(op.created).toLocaleDateString()}
-          </div>
-          <h2>{op.role}</h2>
-          <p>
-            {op.company} · {op.level}
-          </p>
-        </div>
-        <div className="roleActions">
-          <button onClick={edit}>{t('Edit materials', '编辑材料')}</button>
-          <button className={recent ? '' : 'primary'} onClick={start}>
-            {pending || recent
-              ? t('New interview', '另开一场')
-              : t('Set up interview', '设置面试')}
-            <ArrowRight size={16} />
-          </button>
-        </div>
-      </div>
-      {recent && (
-        <div className="sessionLine">
-          <span>
-            <strong>{sessionLabel(recent, t)}</strong> · {recent.round} ·{' '}
-            {resumeLabel(recent, t)}
-          </span>
-          <button className="primary" onClick={() => open(recent)}>
-            {pending
-              ? t('Resume session', '继续训练')
-              : t('Review session', '查看复盘')}
-            <ArrowRight size={15} />
-          </button>
-        </div>
-      )}
-      <div className="facts">
-        <div>
-          <small>{t('Job description', '职位描述')}</small>
-          <strong>
-            {op.jd.length.toLocaleString()} {t('characters', '字')}
-          </strong>
-        </div>
-        <div>
-          <small>{t('Résumé', '简历')}</small>
-          <strong>
-            {op.resume.trim()
-              ? op.resume.length.toLocaleString() + ' ' + t('characters', '字')
-              : t('JD only', '仅 JD')}
-          </strong>
-        </div>
-        <div>
-          <small>{t('Latest AI plan', '最近 AI 方案')}</small>
-          <strong>
-            {p
-              ? p.design.stages.length + ' ' + t('stages', '个阶段')
-              : t('No saved plan', '暂无方案')}
-          </strong>
-        </div>
-      </div>
-      {latest && p ? (
-        <div className="briefResult">
-          <h3>
-            {p.design.jobFunction} · {p.design.industry}
-          </h3>
-          <p>{p.design.mission}</p>
-          <small>
-            {t('From the approved copy', '依据授权副本生成')} ·{' '}
-            {new Date(latest.created).toLocaleString()}
-          </small>
-          {latest.id !== recent?.id && (
-            <button onClick={() => open(latest)}>
-              {latest.status === 'ended'
-                ? t('Review plan and evidence', '查看方案与证据')
-                : t('Resume interview', '继续面试')}
-              <ChevronRight size={15} />
-            </button>
-          )}
-        </div>
-      ) : (
-        <p className="briefHint">
-          {t(
-            'AI design uses your approved application text. Confirming individual JD lines is optional for a whole-role interview.',
-            'AI 根据你授权的投递材料设计面试。选择岗位全貌时，无需逐条勾选 JD。',
-          )}
-        </p>
-      )}
-    </section>
-  );
-}
 export function MaterialBrief({ op, t }: { op: Opportunity; t: Words }) {
   return (
     <aside className="fileBrief">
       <div className="eyebrow">{t('SOURCE MATERIALS', '本场材料')}</div>
-      <h2>{op.level}</h2>
+      <h2>{levelLabel(op.level, t)}</h2>
       {[
         [t('Job description', '职位描述'), op.jd],
         [t('Résumé', '简历'), op.resume],

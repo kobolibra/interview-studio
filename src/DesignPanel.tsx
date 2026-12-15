@@ -48,6 +48,7 @@ export function DesignPanel({
   const focus =
     o.requirements.find((r) => r.confirmed && r.id === i.focusId)?.quote || '';
   const focused = focus && docs.jd.includes(focus) ? focus : '';
+  const missingFocus = !!focus && !focused && i.mode === 'Focused Drill';
   const input = context(i, { ...docs, focus: focused });
   const tooLarge =
     new TextEncoder().encode(JSON.stringify(input)).length > 512000;
@@ -224,8 +225,12 @@ export function DesignPanel({
         {focus && !focused && (
           <p role="alert">
             {t(
-              'Selected focus was removed. It will not be sent.',
-              '已删除的重点原文不会发送。',
+              missingFocus
+                ? 'Selected excerpt changed. Restore it or return to setup to choose another topic.'
+                : 'Selected focus was removed. It will not be sent.',
+              missingFocus
+                ? '专项原文已变更，请恢复该段或返回设置重新选择训练重点。'
+                : '已删除的重点原文不会发送。',
             )}
           </p>
         )}
@@ -263,7 +268,9 @@ export function DesignPanel({
         {error && <p role="alert">{error}</p>}
         <button
           className="primary wide"
-          disabled={busy || !agree || !docs.jd.trim() || tooLarge}
+          disabled={
+            busy || missingFocus || !agree || !docs.jd.trim() || tooLarge
+          }
           onClick={async () => {
             working(true);
             fail('');

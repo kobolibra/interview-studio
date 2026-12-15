@@ -86,15 +86,14 @@ export function PracticeDesk({
             latest?.prepared?.documents.jd.split(/\n/)[0] ??
             lines[0]?.quote ??
             (zh
-              ? '先在目标岗位中确认一条关键职责。'
-              : 'Confirm a responsibility in Opportunities to ground your next interview.')}
+              ? '可在岗位分析中选择下一次练习的重点。'
+              : 'Select a topic in Opportunities for your next drill.')}
         </p>
         <small>
           {latest?.prepared
             ? latest.prepared.design.stages.length +
               (zh ? ' 个阶段' : ' stages')
-            : lines.length +
-              (zh ? ' 条已确认职责' : ' confirmed requirements')}{' '}
+            : lines.length + (zh ? ' 条已选职责' : ' selected topics')}{' '}
           · {latest?.turns.filter((t) => t.speaker === 'candidate').length ?? 0}{' '}
           {zh ? '次作答' : 'answers'}
         </small>
