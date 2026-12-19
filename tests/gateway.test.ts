@@ -162,6 +162,8 @@ it('designs an unknown role through the authenticated SDK with approved document
 });
 
 it.each([
+  ['malformed response', 'malformed', 502],
+  ['provider failure', 'provider', 502],
   ['empty array', 'empty', 502],
   ['wrong quote', 'wrong', 502],
   ['valid but unscored', 'none', 200],
@@ -181,14 +183,21 @@ it.each([
       evidence: none ? [] : [{ turnId: 'a1', quote: scenario === 'wrong' ? 'Unsupported' : 'I mapped exceptions.' }],
     }],
   };
-  const provider = vi.fn(async () => Response.json({
-    candidates: [{ content: { parts: [{ text: JSON.stringify(output) }] } }],
-  }));
+  const provider = vi.fn(async () => {
+    if (scenario === 'provider') return new Response('private fixture', { status: 503 });
+    const text = scenario === 'malformed' ? 'private fixture' : JSON.stringify(output);
+    return Response.json({candidates: [{ content: { parts: [{ text }] } }]});
+  });
   vi.stubGlobal('fetch', provider);
   const response = await request('/api/assess', origin, i);
   expect(provider).toHaveBeenCalledTimes(1);
   expect(response.status).toBe(expected);
   const result = await response.json();
   if (expected === 200) expect(result).toEqual(output);
-  else expect(result).not.toHaveProperty('items');
+  else {
+    expect(result).not.toHaveProperty('items');
+    expect(result).toHaveProperty('stage', scenario === 'provider' ? 'provider' :
+      scenario === 'malformed' ? 'format' : 'validation');
+    expect(JSON.stringify(result)).not.toMatch(/private fixture|I mapped exceptions/);
+  }
 });

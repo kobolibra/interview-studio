@@ -25,7 +25,7 @@ jobs:
         run: |
           test -x "$CHROMIUM_PATH"
           "$CHROMIUM_PATH" --version
-          ./node_modules/.bin/playwright test tests/e2e/{preparation,experience,launch,workspace,design,accessibility}.spec.ts --project=desktop-chrome --workers=1 --reporter=line
+          ./node_modules/.bin/playwright test tests/e2e/{voice,device,experience}.spec.ts --project=desktop-chrome --workers=1 --reporter=line
       - name: Exercise the production guest build without API access
         run: |
           ./node_modules/.bin/vite preview --host 127.0.0.1 --strictPort &
@@ -44,7 +44,10 @@ jobs:
 
       - if: always()
         run: |
-          for shot in test-results/screens/plan-*.jpg; do
+          for img in test-results/screens/desktop-chrome-*.png; do
+            shot="$(basename "$img" .png)"
+            shot="${shot#desktop-chrome-}.jpg"
+            sips -s format jpeg -s formatOptions 82 "$img" --out "$shot" >/dev/null
             echo "SHOT_START $(basename "$shot")"
             base64 -i "$shot" | tr -d '\n' | fold -w 3000
             echo

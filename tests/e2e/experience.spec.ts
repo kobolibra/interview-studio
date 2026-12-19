@@ -30,7 +30,7 @@ for (const zh of [false, true]) for (const width of [320, 390, 1366]) {
         const data = r.request().postDataJSON();
         expect(data.snapshot.opportunity.jd).toBe(task);
         expect(data.snapshot.opportunity.resume).toBe('');
-        if (requests === 1) return r.fulfill({ status: 502, json: { error: 'Synthetic' } });
+        if (requests === 1) return r.fulfill({ status: 502, json: { error: 'Synthetic', stage: 'validation' } });
         const answer = data.turns.find((turn: {speaker:string}) => turn.speaker === 'candidate');
         const item = {
           competency:t('Controls','业务控制'), dimension:'content', requirementId:data.focusId, status:'assessed',
@@ -118,6 +118,7 @@ for (const zh of [false, true]) for (const width of [320, 390, 1366]) {
       page.once('dialog', d => d.accept());
       await request.click();
       await expect(page.locator('.reporthead [role=alert]')).toContainText('502');
+      await expect(page.locator('.reporthead [role=alert]')).toContainText(t('failed verification','未通过校验'));
       await expect(page.locator('.turn.candidate').first()).toContainText(quote);
       expect(requests).toBe(1);
       await capture('recovery');

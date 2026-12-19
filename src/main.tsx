@@ -66,7 +66,7 @@ import {
 } from './domain';
 import { LiveInterview, type LiveState } from './live';
 import { extractDocument } from './import-document';
-import { verifyAssessment, type Assessment } from './assessment';
+import { assessmentFailure, verifyAssessment, type Assessment } from './assessment';
 import './style.css';
 import './launch.css';
 import './refine.css';
@@ -2408,6 +2408,8 @@ function Report({
         throw Error('HTTP ' + r.status + ' · ' + t('Invalid assessment response. No score saved.', '评估响应无效，未保存评分。'));
       }
       if (r.status === 429) throw Error(t('Quota reached. No automatic retry.', '额度受限，未自动重试。'));
+      if (r.status === 502) throw Error('HTTP 502 · ' + assessmentFailure(d?.stage, zh) +
+        t(' Your answers are saved. Retry manually or review the transcript.', '原答已保存。可手动重试或直接查看问答。'));
       if (!r.ok) throw Error('HTTP ' + r.status + ' · ' + t('Assessment unavailable. Your answers are saved. You can retry or review the transcript.', '评估不可用，原答已保存。可手动重试或直接查看问答。'));
       let verified: Assessment;
       try {

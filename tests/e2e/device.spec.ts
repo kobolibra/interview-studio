@@ -107,9 +107,9 @@ test('synthetic microphone through actual WebAudio capture and playback', async 
   await expect(alert).not.toContainText('private-provider-data');
   await expect(page.getByText('Explain your role.')).toBeVisible();
   await page.getByText('End & review').click();
-  await expect(page.getByText('Evidence timeline')).toBeVisible();
-  await page.getByText('本次语音诊断').click();
-  await expect(page.getByText('手动停止至清空队列')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Evidence timeline' })).toBeVisible();
+  await page.getByText('Voice diagnostics').click();
+  await expect(page.getByText('Stop button → queue cleared')).toBeVisible();
   await expect(page.getByText(/n = 1 · P50/)).toBeVisible();
 });
 

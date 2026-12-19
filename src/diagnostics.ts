@@ -1,6 +1,6 @@
 import { uid, type Interview } from './domain';
 import { GoogleGenAI, Modality } from '@google/genai';
-import { verifyAssessment } from './assessment';
+import { assessmentFailure, verifyAssessment } from './assessment';
 
 export function fixture(): Interview {
   const jd = 'Lead cash management solutions for corporate clients.';
@@ -72,6 +72,11 @@ export async function benchmark(
     body: JSON.stringify(voice ? { interview } : interview),
     signal: AbortSignal.timeout(50000),
   });
+  if (!voice && response.status === 502) {
+    const failure = await response.json().catch(() => null);
+    return 'HTTP 502 · ' + assessmentFailure(failure?.stage, zh) +
+      (zh ? '未保存评分，未自动重试。' : ' No score saved. No automatic retry.');
+  }
   if (!response.ok)
     return (
       'HTTP ' +

@@ -155,6 +155,7 @@ export default {
           },
           503,
         );
+      let stage = 'request';
       try {
         const interview = providerInput(
           sessionSchema.parse(await readBoundedJson(req)),
@@ -179,17 +180,21 @@ export default {
           apiKey: env.GEMINI_API_KEY,
           httpOptions: { timeout: 45000, retryOptions: { attempts: 1 } },
         });
+        const contents = assessmentPrompt(interview);
+        stage = 'provider';
         const result = await ai.models.generateContent({
           model: env.TEXT_MODEL,
-          contents: assessmentPrompt(interview),
+          contents,
           config: {
             responseMimeType: 'application/json',
             maxOutputTokens: 6000,
           },
         });
-        return json(
-          verifyAssessment(JSON.parse(result.text || '{}'), interview),
-        );
+        // Report only the failed step. Never echo a provider message or a transcript.
+        stage = 'format';
+        const output = JSON.parse(result.text || '');
+        stage = 'validation';
+        return json(verifyAssessment(output, interview));
       } catch (e) {
         if (e instanceof RangeError)
           return json({ error: 'Request too large' }, 413);
@@ -199,6 +204,7 @@ export default {
               (e as { status?: number }).status === 429
                 ? 'Free quota exhausted. No retry or paid fallback.'
                 : 'Assessment unavailable or evidence validation failed. No score was saved.',
+            stage,
           },
           (e as { status?: number }).status === 429 ? 429 : 502,
         );
