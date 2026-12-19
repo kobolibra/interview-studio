@@ -67,6 +67,7 @@
   text-wrap: balance;
 }
 :lang(zh) .cover h1 {
+  word-break: keep-all;
   max-width: 11em;
   line-height: 1.24;
   letter-spacing: -0.02em;
@@ -1374,4 +1375,20 @@ main .settings {
 @media (max-width: 359px) {
   .headTools .localbadge { display: none; }
   .studioEntry label { flex-basis: 100%; }
+}
+
+/* Keep the response action clear of the fixed navigation on short screens. */
+@media (max-width: 650px) and (max-height: 720px) {
+  main:has(.writing) .flowSteps {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .studio.writing .transcript.currentPrompt { padding: 12px 14px; }
+  .writing .currentPrompt h2 { margin-top: 6px; font-size: 18px; }
+  .writing .answerbox { padding: 12px 14px; }
+  .writing textarea { min-height: 88px; }
+  .writing .answerFoot { gap: 6px; }
 }
