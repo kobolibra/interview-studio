@@ -1358,3 +1358,20 @@ main .settings {
 .reviewQuote a { display: block; }
 .reviewQuote, #review-timeline, .turn[id] { scroll-margin-top: 90px; }
 .reviewQuote:target, .turn:target { outline: 2px solid #317267; outline-offset: 3px; }
+
+.tabs button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; }
+.reporthead .requestReview { display: block; margin-top: 12px; max-width: 100%; }
+.langSwap { flex: none; white-space: nowrap; }
+@media (max-width: 430px) {
+  .headTools { gap: 8px; }
+  .studioEntry { gap: 10px; margin-bottom: 16px; }
+  .studioEntry .mapNote { margin: 0; }
+  .setupMore { margin: 0 0 8px; }
+  .setupMore summary { font-size: 14px; }
+  .reviewRow .sectionhead { flex-direction: row; align-items: center; }
+  .reporthead .tag { white-space: normal; }
+}
+@media (max-width: 359px) {
+  .headTools .localbadge { display: none; }
+  .studioEntry label { flex-basis: 155px; }
+}

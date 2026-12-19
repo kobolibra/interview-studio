@@ -136,11 +136,21 @@ function App() {
     () => rawOps.map((o) => roleMaterials(o, sessions)),
     [rawOps, sessions],
   );
+  const tabs = useRef<HTMLDivElement>(null);
   const pending = currentSession(ops, sessions);
   const op =
     ops.find((o) => o.id === selected) ??
     ops.find((o) => o.id === pending?.opportunityId) ??
     ops[0];
+  React.useLayoutEffect(() => {
+    const strip = tabs.current;
+    const current = strip?.querySelector<HTMLElement>('.selected');
+    if (!strip || !current) return;
+    const box = strip.getBoundingClientRect();
+    const item = current.getBoundingClientRect();
+    if (item.left < box.left || item.right > box.right)
+      strip.scrollLeft += item.left - box.left - Math.max(0, (box.width - item.width) / 2);
+  }, [page, op?.id, ops.length]);
   function applyRole(o: Opportunity) {
     setOps((prev) =>
       prev.some((x) => x.id === o.id)
@@ -500,9 +510,10 @@ function App() {
                 />
               ) : (
                 <>
-                  <div className="tabs">
+                  <div className="tabs" ref={tabs}>
                     {ops.map((o) => (
                       <button
+                        aria-pressed={op?.id === o.id}
                         className={op?.id === o.id ? 'selected' : ''}
                         onClick={() => setSelected(o.id)}
                         key={o.id}
@@ -1919,10 +1930,10 @@ function SessionPanel({
           <>
             <span className="tag">
               {voice
-                ? 'LIVE VOICE'
+                ? (zh ? '实时语音' : 'LIVE VOICE')
                 : liveState === 'paused'
-                  ? 'SESSION READY'
-                  : 'OFFLINE TEXT REHEARSAL'}
+                  ? (zh ? '训练已就绪' : 'SESSION READY')
+                  : (zh ? '离线文字练习' : 'OFFLINE TEXT REHEARSAL')}
             </span>
             <div
               className={`voiceorb ${liveState === 'speaking' ? 'speaking' : ''}`}
@@ -2373,7 +2384,7 @@ function Report({
         throw Error('HTTP ' + r.status + ' · ' + t('Invalid assessment response. No score saved.', '评估响应无效，未保存评分。'));
       }
       if (r.status === 429) throw Error(t('Quota reached. No automatic retry.', '额度受限，未自动重试。'));
-      if (!r.ok) throw Error('HTTP ' + r.status + ' · ' + t('Assessment unavailable. Your answers are saved. Retry manually or review the transcript.', '评估不可用，原答已保存。可手动重试或直接查看问答。'));
+      if (!r.ok) throw Error('HTTP ' + r.status + ' · ' + t('Assessment unavailable. Your answers are saved. You can retry or review the transcript.', '评估不可用，原答已保存。可手动重试或直接查看问答。'));
       let verified: Assessment;
       try {
         verified = verifyAssessment(d, i);
@@ -2424,7 +2435,10 @@ function Report({
         <span className="eyebrow">{t('SESSION REVIEW', '面试复盘')}</span>
         <h2>{i.snapshot.opportunity.role}</h2>
         <p>
-          {i.snapshot.opportunity.company} · {i.mode} · {i.language} ·{' '}
+          {i.snapshot.opportunity.company} · {zh ? ({
+            'Focused Drill': '专项练习', 'Full Simulation': '正式模拟', Coaching: '教练辅导',
+            'Story Rehearsal': '经历演练', 'Adaptive Practice': '自适应训练',
+          }[i.mode] ?? i.mode) : i.mode} · {i.language} ·{' '}
           {i.rubricVersion}
         </p>
         <span className="tag">
@@ -2439,7 +2453,7 @@ function Report({
           i.status === 'ended' &&
           i.turns.some((t) => t.speaker === 'candidate') && (
             <button
-              style={{ marginLeft: 12 }}
+              className="requestReview"
               disabled={
                 busy ||
                 !gateway?.text ||

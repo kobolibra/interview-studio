@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   core:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.ref == 'refs/heads/review/interview-playwright-20261219' && 'macos-15' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,7 +19,7 @@ jobs:
       - name: Verify bilingual text journeys in the runner's Chrome
         if: github.event_name == 'push' && github.ref == 'refs/heads/review/interview-playwright-20261219'
         run: |
-          export CHROMIUM_PATH="$(command -v google-chrome)"
+          export CHROMIUM_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
           test -x "$CHROMIUM_PATH"
           "$CHROMIUM_PATH" --version
           ./node_modules/.bin/playwright test tests/e2e/experience.spec.ts --project=desktop-chrome --workers=1 --reporter=line
@@ -36,6 +36,7 @@ jobs:
         run: |
           for shot in test-results/screens/desktop-chrome-*.png; do
             echo "SHOT_START $(basename "$shot")"
-            base64 -w 3000 "$shot"
+            base64 -i "$shot" | tr -d '\n' | fold -w 3000
+            echo
             echo SHOT_END
           done
