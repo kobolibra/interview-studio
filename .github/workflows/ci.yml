@@ -31,3 +31,11 @@ jobs:
           path: test-results/
           retention-days: 3
           if-no-files-found: error
+      - name: Include synthetic screenshots in the review log
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/review/interview-playwright-20261219'
+        run: |
+          for shot in test-results/screens/desktop-chrome-*.png; do
+            echo "SHOT_START $(basename "$shot")"
+            base64 -w 3000 "$shot"
+            echo SHOT_END
+          done
