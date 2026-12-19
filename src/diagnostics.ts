@@ -41,6 +41,7 @@ export function fixture(): Interview {
 export async function benchmark(
   voice: boolean,
   progress: (message: string) => void,
+  zh = false,
 ) {
   const interview = fixture();
   if (!voice) {
@@ -63,7 +64,7 @@ export async function benchmark(
   progress(
     voice
       ? '1 / 3 · Requesting one-use token…'
-      : 'Requesting synthetic assessment…',
+      : zh ? '正在请求虚构样本评估…' : 'Requesting synthetic assessment…',
   );
   const response = await fetch(voice ? '/api/live-token' : '/api/assess', {
     method: 'POST',
@@ -77,17 +78,20 @@ export async function benchmark(
       response.status +
       ' · ' +
       (response.status === 429
-        ? 'Quota reached. No retry.'
-        : 'Check model access and gateway settings.')
+        ? (zh ? '额度受限，未重试。' : 'Quota reached. No retry.')
+        : voice ? 'Check model access and gateway settings.'
+        : zh ? '评估不可用，未保存评分，原因未确定。' : 'Assessment unavailable. No score saved. Cause not determined.')
     );
   const result = await response.json();
   if (!voice) {
     const review = verifyAssessment(result, interview);
-    return (
-      'Assessment received · ' +
-      review.items.filter((i) => i.status === 'assessed').length +
-      ' scored items with matching quotes. Calibration untested.'
-    );
+    const count = review.items.filter((i) => i.status === 'assessed').length;
+    if (zh) return count
+      ? count + ' 项已评分，引文与原答匹配。评分校准尚未验证。'
+      : review.items.length + ' 项均未评估或证据不足，无评分。评分校准尚未验证。';
+    return count
+      ? count + ' scored items with matching quotes. Calibration untested.'
+      : 'No scores · ' + review.items.length + ' items unassessed or lacking evidence. Calibration untested.';
   }
   if (!result.token?.startsWith('auth_tokens/')) throw Error();
   progress('2 / 3 · Token received. Connecting to ' + result.model + '…');

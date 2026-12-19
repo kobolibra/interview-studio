@@ -146,6 +146,11 @@ test('locked mic, paused session reload and individual question replay', async (
   await expect(page.getByText(/Tell me about an experience/)).toBeVisible();
   await page.getByText('End & review').click();
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
+  await expect(page.locator('.setupRole')).toContainText('Synthetic');
+  await page.getByRole('button', { name: 'Review last session' }).click();
+  await expect(page.locator('#review-timeline')).toBeVisible();
+  await page.getByRole('button', { name: 'Studio', exact: true }).click();
+  await page.getByRole('button', { name: 'New role' }).click();
   await expect(page.locator('.roleEditor [name=company]')).toHaveValue('');
   await expect(page.locator('.setup')).toHaveCount(0);
   await expect(page.getByText('Saved session')).toHaveCount(0);
@@ -282,6 +287,7 @@ test('role-specific review links source to practice and overview', async ({
   await page
     .getByRole('button', { name: 'Set up interview', exact: true })
     .click();
+  await page.locator('.setupMore summary').click();
   await page.getByLabel('Feedback language').selectOption('English');
   await page
     .getByRole('button', { name: 'Practise without an AI plan' })

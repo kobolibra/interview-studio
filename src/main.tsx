@@ -1,15 +1,16 @@
+import { AssessmentReview } from './AssessmentReview';
 import { guestOpening, guestNext } from './localInterview';
 import { RoleWorkspace } from './RoleWorkspace';
 import { focusOptions, roleMap } from './roleMap';
 import { StudioEntry } from './StudioEntry';
 import {
   currentSession,
+  journey,
   roleMaterials,
   sessionLabel,
   resumeLabel,
 } from './journey';
 import { DesignPanel, DesignReport, sharing } from './DesignPanel';
-import { planRequirements } from './blueprint';
 import { Launch, MaterialBrief, Steps } from './Launch';
 import { ResponseNotes } from './PracticeDesk';
 import { profile, general, evidenceTopic } from './profiles';
@@ -180,17 +181,17 @@ function App() {
     design = false,
   ) {
     if (!op) return;
-    // Only a deliberately selected excerpt is added to the basic session scope.
+    // Limit a new session to eligible sources without rewriting saved roles or past sessions.
+    const eligible = new Set(roleMap(op, zh)
+      .filter(group => group.section !== 'other')
+      .flatMap(group => group.lines.map(line => line.id)));
     const source = {
       ...op,
-      requirements: op.requirements.map((r) =>
-        r.id === config.focusId &&
-        r.kind === 'explicit' &&
-        r.quote === r.text &&
-        op.jd.includes(r.quote)
-          ? { ...r, confirmed: true }
-          : r,
-      ),
+      requirements: op.requirements.map((r) => {
+        if (!eligible.has(r.id))
+          return { ...r, confirmed: false, storyId: undefined, cvLine: undefined };
+        return r.id === config.focusId ? { ...r, confirmed: true } : r;
+      }),
     };
     const i: Interview = {
       id: uid(),
@@ -276,14 +277,13 @@ function App() {
       );
       return;
     }
-    if (page === 'Studio' && editing && editor === 'new' && p === 'Studio')
-      return;
+    if (page === 'Studio' && p === 'Studio' && !active) return;
     if (!discard()) return;
     dirty.current = false;
     setActive(null);
     setPlanning(null);
     setInitialFocus('');
-    setEditor(p === 'Studio' ? 'new' : null);
+    setEditor(p === 'Studio' && !op ? 'new' : null);
     if (p === 'Studio') origin.current = 'Overview';
     setPage(p);
     setReport(null);
@@ -556,8 +556,8 @@ function App() {
                       )
                     : editor === 'new' && ops.length
                       ? t(
-                          'Start a new role below or return to a saved interview.',
-                          '下方可直接填写新岗位，也可以继续已保存的面试。',
+                          'Create a separate role. Your saved roles and interviews will stay unchanged.',
+                          '新建独立岗位，已保存的岗位和训练保持不变。',
                         )
                       : editing
                         ? t(
@@ -575,11 +575,13 @@ function App() {
                             )
                 }
               />
-              {editor === 'new' && (
+              {op && !editing && !active && !planning && (
                 <StudioEntry
+                  selected={op}
+                  add={() => beginRole()}
                   roles={ops}
                   sessions={sessions}
-                  pending={pending}
+                  pending={journey(op, sessions).pending}
                   t={t}
                   open={openSession}
                   setup={setupRole}
@@ -615,7 +617,8 @@ function App() {
                   update={updateInterview}
                   close={() => {
                     setActive(null);
-                    setEditor('new');
+                    setEditor(null);
+                    setInitialFocus('');
                     origin.current = 'Overview';
                     setNotice('');
                     void refresh();
@@ -1433,13 +1436,15 @@ function Setup({
 
   const [focus, setFocus] = useState(initialFocus);
   const zh = t('en', 'zh') === 'zh';
+  const [pressure, setPressure] = useState('Balanced');
+  const [feedback, setFeedback] = useState(zh ? '中文' : 'English');
   const groups = React.useMemo(
     () => roleMap(application, zh),
     [application, zh],
   );
   const choices = focusOptions(application, zh, groups);
   const explicit = application.requirements.find(
-    (r) => r.id === focus && groups.some((g) => g.lines.includes(r)),
+    (r) => r.id === focus && groups.some((g) => g.section !== 'other' && g.lines.includes(r)),
   );
   if (explicit && !choices.includes(explicit)) choices.push(explicit);
   const selectedLine = choices.find((r) => r.id === focus);
@@ -1556,14 +1561,6 @@ function Setup({
             </select>
           </label>
           <label>
-            {t('Pressure', '压力等级')}
-            <select name="pressure">
-              <option value="Balanced">{t('Balanced', '适中')}</option>
-              <option value="Supportive">{t('Supportive', '支持型')}</option>
-              <option value="Challenging">{t('Challenging', '高压')}</option>
-            </select>
-          </label>
-          <label>
             {t('Duration', '面试时长')}
             <select name="minutes">
               {[15, 30, 45, 60].map((x) => (
@@ -1580,14 +1577,31 @@ function Setup({
               <option>中文</option>
             </select>
           </label>
-          <label>
-            {t('Feedback language', '反馈语言')}
-            <select name="feedbackLanguage">
-              <option>中文</option>
-              <option>English</option>
-            </select>
-          </label>
         </div>
+        <details className="setupMore">
+          <summary>
+            {t('Pressure & feedback language', '压力等级与反馈语言')} · {zh
+              ? ({ Balanced: '适中', Supportive: '支持型', Challenging: '高压' }[pressure])
+              : pressure} · {feedback}
+          </summary>
+          <div className="formgrid">
+            <label>
+              {t('Pressure', '压力等级')}
+              <select name="pressure" value={pressure} onChange={e => setPressure(e.target.value)}>
+                <option value="Balanced">{t('Balanced', '适中')}</option>
+                <option value="Supportive">{t('Supportive', '支持型')}</option>
+                <option value="Challenging">{t('Challenging', '高压')}</option>
+              </select>
+            </label>
+            <label>
+              {t('Feedback language', '反馈语言')}
+              <select name="feedbackLanguage" value={feedback} onChange={e => setFeedback(e.target.value)}>
+                <option>中文</option>
+                <option>English</option>
+              </select>
+            </label>
+          </div>
+        </details>
         {!guest && (
           <button
             type="submit"
@@ -1607,8 +1621,8 @@ function Setup({
               )
             : gateway?.text
               ? t(
-                  'Use the full JD and résumé. Nothing is shared until you approve the copy.',
-                  '使用完整 JD 和简历，确认授权后才会发送。',
+                  'Review and edit the copy first. Only the approved copy goes to AI for planning.',
+                  '先核对并编辑副本，仅将授权副本发给 AI 制定方案。',
                 )
               : gateway === undefined
                 ? t('Checking AI access…', '正在检查 AI 权限…')
@@ -1617,8 +1631,14 @@ function Setup({
                     'AI 设计暂不可用，请在设置中检查权限。',
                   )}
         </p>
+        {!guest && (
+          <p className="choiceNote">{t(
+            'Without a plan, start locally with rule-based text. Voice and assessment require separate approval. Assessment needs a selected or confirmed topic.',
+            '无方案时可在本机按规则进行文字练习。语音和评估需分别授权，评估需要选定或已确认的主题。',
+          )}</p>
+        )}
         <button
-          className={guest ? 'primary wide' : 'wide'}
+          className={guest || !gateway?.text ? 'primary wide' : 'wide'}
           type="submit"
           value="basic"
         >
@@ -2329,8 +2349,11 @@ function Report({
     if (
       !gateway?.text ||
       !confirm(
-        (i.prepared ? sharing : consentText) +
-          'the full transcript for review?',
+        zh
+          ? '免费 Gemini 可能使用提交内容改进产品。请先确认已脱敏。是否发送完整问答、岗位、职级、训练设置及' +
+            (i.prepared ? '本场授权的 JD、简历、可选求职信和方案' : '业务领域及已确认的 JD 片段') + '用于评估？'
+          : (i.prepared ? sharing : consentText) +
+            'the full transcript for review?',
       )
     )
       return;
@@ -2347,16 +2370,25 @@ function Report({
       try {
         d = await r.json();
       } catch {
-        throw Error('Private analysis gateway is not connected.');
+        throw Error('HTTP ' + r.status + ' · ' + t('Invalid assessment response. No score saved.', '评估响应无效，未保存评分。'));
       }
-      if (!r.ok) throw Error(d.error);
-      const verified = verifyAssessment(d, i);
-      await db.sessions.update(i.id, { assessment: verified });
+      if (r.status === 429) throw Error(t('Quota reached. No automatic retry.', '额度受限，未自动重试。'));
+      if (!r.ok) throw Error('HTTP ' + r.status + ' · ' + t('Assessment unavailable. Your answers are saved. Retry manually or review the transcript.', '评估不可用，原答已保存。可手动重试或直接查看问答。'));
+      let verified: Assessment;
+      try {
+        verified = verifyAssessment(d, i);
+      } catch {
+        throw Error(t('Response or citations could not be verified. No score saved.', '无法验证返回内容或引文，未保存评分。'));
+      }
+      if (!await db.sessions.update(i.id, { assessment: verified }))
+        throw Error(t('Session missing. No score saved.', '训练已不存在，未保存评分。'));
       i.assessment = verified;
       setAssessment(verified);
     } catch (e) {
       setAssessmentError(
-        e instanceof Error ? e.message : 'Assessment unavailable',
+        e instanceof TypeError || (e instanceof Error && e.name === 'TimeoutError')
+          ? t('Request interrupted. Retry manually or review the transcript.', '请求中断，可手动重试或直接查看问答。')
+          : e instanceof Error ? e.message : t('Assessment unavailable', '评估不可用'),
       );
     } finally {
       setBusy(false);
@@ -2397,7 +2429,7 @@ function Report({
         </p>
         <span className="tag">
           {assessment
-            ? 'Evidence-validated AI assessment · review required'
+            ? t('AI assessment · Quotes checked · Manual review required', 'AI 评估 · 引文已核对 · 仍需人工复核')
             : guest
               ? t('Local review · No AI scoring', '本地复盘 · 不含 AI 评分')
               : t('AI assessment not run', '尚未进行 AI 评估')}
@@ -2417,17 +2449,20 @@ function Report({
               onClick={assess}
             >
               {busy
-                ? 'Analyzing…'
+                ? t('Analyzing…', '分析中…')
                 : !gateway?.text
-                  ? 'Review locked · Settings'
+                  ? t('Review locked · Settings', '评估不可用 · 查看设置')
                   : !i.prepared &&
                       !i.snapshot.opportunity.requirements.some(
                         (r) => r.confirmed,
                       )
-                    ? 'Assessment needs an AI plan or a selected topic'
-                    : 'Request evidence assessment'}
+                    ? t('Assessment needs an AI plan or a selected topic', '评估需 AI 方案或选定主题')
+                    : t('Request evidence assessment', '申请证据评估')}
             </button>
           )}
+        {i.turns.length > 0 && (
+          <p><a href="#review-timeline">{t('Go to answers & question practice', '查看原答与逐题重练')}</a></p>
+        )}
         {assessmentError && (
           <div className="alert" role="alert">
             {assessmentError}
@@ -2466,44 +2501,7 @@ function Report({
         />
       )}
       {assessment && (
-        <section className="assessment">
-          <h2>{t('Evidence assessment', '证据评估')}</h2>
-          <p>{assessment.summary}</p>
-          {assessment.items.map((a, index) => (
-            <article className="story" key={index}>
-              <div className="sectionhead">
-                <h3>{a.competency}</h3>
-                <span className="tag">
-                  {a.score ? `${a.score} / 5` : a.status}
-                </span>
-              </div>
-              <small>
-                {a.dimension} ·{' '}
-                {
-                  (i.prepared
-                    ? planRequirements(i.prepared)
-                    : i.snapshot.opportunity.requirements
-                  ).find((r) => r.id === a.requirementId)?.quote
-                }
-              </small>
-              <p>{a.rationale}</p>
-              {a.evidence.map((e, n) => (
-                <a
-                  className="sourcequote"
-                  style={{ display: 'block' }}
-                  href={`#${e.turnId}`}
-                  key={n}
-                >
-                  “{e.quote}” ·{' '}
-                  {new Date(
-                    i.turns.find((t) => t.id === e.turnId)!.at,
-                  ).toLocaleTimeString()}
-                </a>
-              ))}
-              <p>Next practice: {a.nextPractice}</p>
-            </article>
-          ))}
-        </section>
+        <AssessmentReview assessment={assessment} session={i} zh={zh} rehearse={rehearse} />
       )}
       <div className="detailgrid">
         <section>
@@ -2527,10 +2525,10 @@ function Report({
               )}
             </details>
           )}
-          <h2>{t('Evidence timeline', '问答时间线')}</h2>
+          <h2 id="review-timeline" tabIndex={-1}>{t('Evidence timeline', '问答时间线')}</h2>
           {i.turns.length ? (
             i.turns.map((t) => (
-              <div className={`turn ${t.speaker}`} id={t.id} key={t.id}>
+              <div className={`turn ${t.speaker}`} id={t.id} tabIndex={-1} key={t.id}>
                 <span>
                   {zh
                     ? t.speaker === 'candidate'

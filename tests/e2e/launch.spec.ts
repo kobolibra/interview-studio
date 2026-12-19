@@ -98,6 +98,9 @@ for (const zh of [false, true])
       );
       await expect(prepare).toBeEnabled();
       if (info.project.name === 'mobile-chrome') {
+        await prepare.scrollIntoViewIfNeeded();
+        await expect(prepare).toBeInViewport();
+        await prepare.click({ trial: true });
         const action = await prepare.boundingBox(),
           nav = await page.locator('.sidebar').boundingBox();
         expect(action!.y + action!.height).toBeLessThan(nav!.y);
@@ -122,9 +125,8 @@ for (const zh of [false, true])
       if (!zh) await check();
       expect(calls).toBe(1);
       await button(t('Studio', '训练室')).click();
-      await expect(page.locator('.roleEditor [name=role]')).toHaveValue('');
-      await expect(page.locator('.roleEditor [name=resume]')).toHaveValue('');
-      await expect(page.locator('.setup')).toHaveCount(0);
+      await expect(page.locator('.roleEditor')).toHaveCount(0);
+      await expect(page.locator('.setupRole')).toContainText('Example Bank');
       await expect(page.locator('.continueRow')).toContainText(
         t('Résumé in plan', '方案已使用简历'),
       );
@@ -138,7 +140,7 @@ for (const zh of [false, true])
         t('Résumé in plan', '方案已使用简历'),
       );
       await page.getByText(t('Save & leave', '保存并离开')).click();
-      await expect(page.locator('.roleEditor [name=company]')).toHaveValue('');
+      await expect(page.locator('.continueRow')).toBeVisible();
       await page.reload();
       await expect(page.locator('.coverActions')).toContainText(
         t('Resume session', '继续训练'),
@@ -180,7 +182,9 @@ for (const zh of [false, true])
       await button(t('Studio', '训练室')).click();
       await page
         .getByLabel(t('Use a saved role', '使用已有岗位'))
-        .selectOption({ index: 1 });
+        .selectOption({ index: 0 });
+      await expect(page.locator('.setupRole')).toBeVisible();
+      await page.locator('.continueRow').click();
       await expect(page.locator('.readyBrief')).toContainText('Client Service');
       await page
         .getByRole('button', {

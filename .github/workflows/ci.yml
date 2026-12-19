@@ -16,3 +16,18 @@ jobs:
       - run: npm ci --include=optional
       - run: npm test
       - run: npm run build
+      - name: Verify bilingual text journeys in the runner's Chrome
+        if: github.event_name == 'push' && github.ref == 'refs/heads/review/interview-playwright-20261219'
+        run: |
+          export CHROMIUM_PATH="$(command -v google-chrome)"
+          test -x "$CHROMIUM_PATH"
+          "$CHROMIUM_PATH" --version
+          ./node_modules/.bin/playwright test tests/e2e/experience.spec.ts --project=desktop-chrome --workers=1 --reporter=line
+      - name: Save synthetic UI evidence
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/review/interview-playwright-20261219'
+        uses: actions/upload-artifact@v4
+        with:
+          name: interview-browser-evidence
+          path: test-results/
+          retention-days: 3
+          if-no-files-found: error

@@ -1342,3 +1342,19 @@ main .settings {
     grid-column: span 2;
   }
 }
+
+.studioEntry .mapNote { flex-basis: 100%; margin: 0; }
+.studioEntry .actions, .reviewRow .sectionhead { flex-wrap: wrap; }
+.studioEntry .actions, .reviewGroup, .reviewRow, .setupMore { min-width: 0; }
+.setupMore, .sourceOnly { margin: 12px 0 20px; }
+.setupMore summary, .sourceOnly summary { padding: 10px 0; cursor: pointer; font-weight: 600; }
+.reviewGroup, .sourceOnly, .reviewRow .tag { overflow-wrap: anywhere; white-space: normal; }
+.reviewGroup blockquote, .sourceOnly blockquote { margin: 12px 0; padding-inline-start: 12px; border-inline-start: 3px solid #a8bdb9; }
+.reviewRow { border-top: 1px solid #dce4e2; padding: 16px 0; }
+.reviewRow h4 { font-size: 1rem; margin: 0; }
+.reviewRow .sectionhead { gap: 8px; margin: 0; }
+.refLink { display: inline-block; padding: 6px 12px 6px 0; }
+.reviewQuote { padding-block: 8px; }
+.reviewQuote a { display: block; }
+.reviewQuote, #review-timeline, .turn[id] { scroll-margin-top: 90px; }
+.reviewQuote:target, .turn:target { outline: 2px solid #317267; outline-offset: 3px; }
