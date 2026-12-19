@@ -1,3 +1,4 @@
+import { settingLabel } from './settingLabel';
 import { useState } from 'react';
 import { ArrowRight, ArrowUpRight, Trash2 } from 'lucide-react';
 import { uid, type Interview, type Story, type Opportunity } from './domain';
@@ -7,6 +8,7 @@ type Words = (a: string, b: string) => string;
 export function RoleWorkspace({
   op,
   sessions,
+  addStory,
   stories,
   zh,
   edit,
@@ -17,6 +19,7 @@ export function RoleWorkspace({
 }: {
   op: Opportunity;
   sessions: Interview[];
+  addStory?: () => void;
   stories: Story[];
   zh: boolean;
   edit: () => void;
@@ -63,6 +66,7 @@ export function RoleWorkspace({
           sessions={history}
           stories={stories}
           zh={zh}
+          addStory={addStory}
           practice={start}
           save={save}
         />
@@ -134,7 +138,7 @@ export function RoleWorkspace({
             <button key={i.id} onClick={() => open(i)}>
               <span>
                 <strong>
-                  {i.retryOf ? t('Retry', '同题重练') : i.round} ·{' '}
+                  {i.retryOf ? t('Retry', '同题重练') : settingLabel(i.round,t,true)} ·{' '}
                   {sessionLabel(i, t)}
                 </strong>
                 <small>

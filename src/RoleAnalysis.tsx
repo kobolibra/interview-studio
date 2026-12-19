@@ -1,3 +1,4 @@
+import { preparation } from './preparation';
 import type { Opportunity, Interview, Story } from './domain';
 import { roleMap } from './roleMap';
 import { journey } from './journey';
@@ -7,6 +8,7 @@ import { ArrowRight } from 'lucide-react';
 export function RoleAnalysis({
   op,
   sessions,
+  addStory,
   stories,
   save,
   zh,
@@ -14,6 +16,7 @@ export function RoleAnalysis({
 }: {
   op: Opportunity;
   sessions: Interview[];
+  addStory?: () => void;
   stories: Story[];
   zh: boolean;
   save: (o: Opportunity) => Promise<void>;
@@ -21,6 +24,8 @@ export function RoleAnalysis({
 }) {
   const t = (en: string, cn: string) => (zh ? cn : en);
   const groups = roleMap(op, zh);
+  const {topics, done, linked} = preparation(op,sessions,zh,stories);
+  const activity = new Map(topics.map(x=>[x.group.primary.id,x]));
   const { plan: source, latest } = journey(op, sessions);
   const plan = source?.prepared;
   const sections = [
@@ -31,6 +36,11 @@ export function RoleAnalysis({
   return (
     <section className="roleAnalysis">
       <h2>{t('What this role requires', '岗位看重什么')}</h2>
+      {topics.length > 0 && <div className="roleCounts">
+        <span><b>{topics.length}</b>{t('Topics','主题')}</span>
+        <span><b>{done}</b>{t('Practised individually','已专项作答')}</span>
+        <span><b>{linked}</b>{t('With evidence','已关联材料')}</span>
+      </div>}
       {plan && source && (
         <section className="planLinks briefResult">
           <h3>
@@ -86,6 +96,11 @@ export function RoleAnalysis({
                   <summary>
                     <span>
                       {g.title}
+                      {(activity.get(g.primary.id)?.last || activity.get(g.primary.id)?.linked) &&
+                        <small className="activityFlag">{[
+                          activity.get(g.primary.id)?.last && t('Practised','已专项作答'),
+                          activity.get(g.primary.id)?.linked && t('Evidence linked','已关联材料'),
+                        ].filter(Boolean).join(' · ')}</small>}
                       {g.preference && <small>{g.preference}</small>}
                     </span>
                   </summary>
@@ -105,9 +120,7 @@ export function RoleAnalysis({
                     </button>
                     {g.lines.map((r) => (
                       <div key={r.id}>
-                        {((r === g.primary &&
-                          (op.resume.trim() || stories.length > 0)) ||
-                          r.confirmed) && (
+                        {(r === g.primary || r.confirmed) && (
                           <details className="topicTools">
                             <summary>
                               {t('Link an experience', '关联个人经历')}
@@ -122,6 +135,9 @@ export function RoleAnalysis({
                               save={save}
                               zh={zh}
                             />
+                            {addStory && <button className="textbutton" onClick={addStory}>
+                              {t('Add a story','添加经历')}
+                            </button>}
                             {r.confirmed && (
                               <button
                                 className="textbutton"
