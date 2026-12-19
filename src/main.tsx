@@ -864,7 +864,7 @@ function App() {
                       ))}
                       <div className="sectionhead">
                         <small>{t('Source','来源')} · {s.source}</small>
-                        <div className="actions">
+                        <div className="actions storyActions">
                           <button onClick={() => setModal(s)}>{t('Edit story','编辑经历')}</button>
                           {!s.confirmed && (
                             <button
@@ -980,7 +980,10 @@ function App() {
                   )}
                 </div>
                 <h2>{t('Your data', '你的数据')}</h2>
-                <p className="storageScope">{guest ? t('Guest workspace','访客工作区') : t('Private workspace','个人工作区')} · {ops.length} {t('roles','个岗位')} · {stories.length} {t('stories','段经历')} · {sessions.length} {t('sessions','场训练')}</p>
+                <p className="storageScope">{guest ? t('Guest workspace','访客工作区') : t('Private workspace','个人工作区')} · {zh ? ops.length+' 个岗位' : ops.length+(ops.length===1?' role':' roles')} ·{' '}
+                  {zh ? stories.length+' 段经历' : stories.length+(stories.length===1?' story':' stories')} ·{' '}
+                  {zh ? sessions.length+' 场训练' : sessions.length+(sessions.length===1?' session':' sessions')}
+                </p>
                 <p>
                   {t(
                     'Stored in this browser’s IndexedDB. Export a backup before clearing browser data. Full backups include unsent drafts and sensitive data. They are unencrypted. Imports cannot overwrite changed records.',
@@ -1070,7 +1073,13 @@ function App() {
       {modal && (
         <Modal
           title={modal === 'story' ? t('Capture an experience', '记录真实经历') : t('Edit story','编辑经历')}
-          close={() => setModal(null)}
+          closeLabel={t('Close dialog','关闭对话框')}
+          changed={() => { dirty.current = true; }}
+          close={() => {
+            if (!discard()) return;
+            dirty.current = false;
+            setModal(null);
+          }}
         >
           <StoryForm
             zh={zh}
@@ -1079,6 +1088,7 @@ function App() {
               if (modal === 'story') await db.stories.add(s);
               else await changeStory(modal, s);
               await refresh();
+              dirty.current = false;
               setFilter('');
               setModal(null);
             }}
@@ -1133,12 +1143,16 @@ function Empty({
   );
 }
 function Modal({
+  changed,
+  closeLabel,
   title,
   close,
   children,
 }: {
   title: string;
   close: () => void;
+  closeLabel: string;
+  changed: () => void;
   children: React.ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -1146,12 +1160,13 @@ function Modal({
     ref.current?.showModal();
   }, []);
   return (
-    <dialog ref={ref} onCancel={close}>
+    <dialog ref={ref} aria-labelledby="story-dialog-title" onChange={changed}
+      onCancel={e => { e.preventDefault(); close(); }}>
       <div className="sectionhead">
-        <h2>{title}</h2>
+        <h2 id="story-dialog-title">{title}</h2>
         <button
           className="iconbutton"
-          aria-label="Close dialog"
+          aria-label={closeLabel}
           onClick={close}
         >
           <X size={20} />

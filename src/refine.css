@@ -67,3 +67,16 @@
 .comparisons button,.linkedRoles button {margin:0 8px 8px 0;font-size:14px;overflow-wrap:anywhere;max-width:100%;white-space:normal}
 .linkedRoles:not(:empty) {margin:14px 0}
 .linkedRoles button {background:#eff6f3;border:0;color:var(--green)}
+
+.story .storypart > span {color:var(--muted);font-size:12px;letter-spacing:.06em}
+.storyActions .iconbutton {min-width:44px;min-height:44px;color:#873f34}
+.launch .desk > div {min-width:0;overflow-wrap:anywhere}
+.launch .desk > div:nth-child(2) p {
+  display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden
+}
+@media (max-width:480px) {
+  .story .storyActions {display:grid;width:100%;grid-template-columns:1fr 44px;gap:8px}
+  .storyActions .iconbutton {grid-column:2;grid-row:1}
+  .storyActions button:nth-child(2):not(.iconbutton) {grid-column:1/-1}
+  .storyActions button {min-height:44px}
+}

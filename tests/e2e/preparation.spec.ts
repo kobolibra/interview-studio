@@ -74,7 +74,11 @@ for (const width of [320,390,1366]) for (const zh of [false,true]) {
       await expect(page.locator('.historyFilters select').last()).toHaveValue('ended');
       await button(t('Knowledge','职业知识')).click();
       await button(t('Edit story','编辑经历')).click();
-      await dialog.locator('[name=result]').fill(t('Two items matched.','两笔记录匹配。'));
+      const outcome=t('Two items matched.','两笔记录匹配。');
+      await dialog.locator('[name=result]').fill(outcome);
+      page.once('dialog', d => d.dismiss());
+      await page.keyboard.press('Escape');
+      await expect(dialog.locator('[name=result]')).toHaveValue(outcome);
       await button(t('Save story','保存经历')).click();
       await expect(page.locator('.story .tag')).toContainText('v2');
       await capture('story','.story');

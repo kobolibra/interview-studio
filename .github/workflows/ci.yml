@@ -5,8 +5,20 @@ on:
 permissions:
   contents: read
 jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --include=optional
+      - run: npm test
+      - run: npm run build
+
   browser:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/role-prep-path'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: macos-15
     timeout-minutes: 12
     env:
@@ -18,14 +30,13 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --include=optional
-      - run: npm test
       - run: npm run build
 
-      - name: Verify bilingual text journeys in preinstalled Chrome
+      - name: Verify bilingual journeys and simulated audio in preinstalled Chrome
         run: |
           test -x "$CHROMIUM_PATH"
           "$CHROMIUM_PATH" --version
-          ./node_modules/.bin/playwright test tests/e2e/{voice,device,experience}.spec.ts --project=desktop-chrome --workers=1 --reporter=line
+          ./node_modules/.bin/playwright test tests/e2e/{preparation,experience,launch,workspace,design,accessibility,voice,device}.spec.ts --project=desktop-chrome --workers=1 --reporter=line
       - name: Exercise the production guest build without API access
         run: |
           ./node_modules/.bin/vite preview --host 127.0.0.1 --strictPort &
@@ -41,15 +52,3 @@ jobs:
           path: test-results/screens/
           retention-days: 3
           if-no-files-found: error
-
-      - if: always()
-        run: |
-          for img in test-results/screens/desktop-chrome-*.png; do
-            shot="$(basename "$img" .png)"
-            shot="${shot#desktop-chrome-}.jpg"
-            sips -s format jpeg -s formatOptions 82 "$img" --out "$shot" >/dev/null
-            echo "SHOT_START $(basename "$shot")"
-            base64 -i "$shot" | tr -d '\n' | fold -w 3000
-            echo
-            echo SHOT_END
-          done
