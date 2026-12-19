@@ -63,3 +63,7 @@
   .routeActions button {width:100%}
   .cover.returning .coverCopy {padding-inline:18px}
 }
+.comparisons {margin:16px 0;overflow-wrap:anywhere}
+.comparisons button,.linkedRoles button {margin:0 8px 8px 0;font-size:14px;overflow-wrap:anywhere;max-width:100%;white-space:normal}
+.linkedRoles:not(:empty) {margin:14px 0}
+.linkedRoles button {background:#eff6f3;border:0;color:var(--green)}

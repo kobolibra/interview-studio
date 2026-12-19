@@ -12,6 +12,7 @@ export function RoleAnalysis({
   stories,
   save,
   zh,
+  open,
   practice,
 }: {
   op: Opportunity;
@@ -20,11 +21,12 @@ export function RoleAnalysis({
   stories: Story[];
   zh: boolean;
   save: (o: Opportunity) => Promise<void>;
+  open?: (i: Interview) => void;
   practice: (id: string) => void;
 }) {
   const t = (en: string, cn: string) => (zh ? cn : en);
   const groups = roleMap(op, zh);
-  const {topics, done, linked} = preparation(op,sessions,zh,stories);
+  const {topics, done, linked} = preparation(op, sessions, zh, stories, groups);
   const activity = new Map(topics.map(x=>[x.group.primary.id,x]));
   const { plan: source, latest } = journey(op, sessions);
   const plan = source?.prepared;
@@ -91,7 +93,9 @@ export function RoleAnalysis({
           return (
             <section className="themeSection" key={kind}>
               <h3>{name}</h3>
-              {rows.map((g) => (
+              {rows.map((g) => {
+                const last = activity.get(g.primary.id)?.last;
+                return (
                 <details className="topic" key={g.primary.id}>
                   <summary>
                     <span>
@@ -118,6 +122,9 @@ export function RoleAnalysis({
                       {t('Practise this topic', '练习此项')}
                       <ArrowRight size={14} />
                     </button>
+                    {last && open && <button className="textbutton" onClick={() => open(last)}>
+                      {t('Review this topic', '回看本项作答')} <ArrowRight size={14}/>
+                    </button>}
                     {g.lines.map((r) => (
                       <div key={r.id}>
                         {(r === g.primary || r.confirmed) && (
@@ -169,7 +176,8 @@ export function RoleAnalysis({
                     ))}
                   </div>
                 </details>
-              ))}
+                );
+              })}
             </section>
           );
         })}

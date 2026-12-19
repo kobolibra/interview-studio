@@ -4,7 +4,7 @@ import { roleMap } from './roleMap';
 
 // Count an answered, completed, explicitly targeted session once per JD topic.
 // Neither a selected topic nor a generic simulation is proof of mastery.
-export function preparation(op: Opportunity, sessions: Interview[], zh: boolean, stories: Story[]) {
+export function preparation(op: Opportunity, sessions: Interview[], zh: boolean, stories: Story[], groups = roleMap(op, zh)) {
   const confirmed = new Set(stories.filter(s => s.confirmed).map(s => s.id));
   const byQuote = new Map<string, Interview>();
   for (const session of sessions) {
@@ -17,7 +17,7 @@ export function preparation(op: Opportunity, sessions: Interview[], zh: boolean,
     const previous = byQuote.get(line.quote);
     if (!previous || previous.created < session.created) byQuote.set(line.quote, session);
   }
-  const topics = roleMap(op, zh).filter(g => g.section !== 'other').map(group => {
+  const topics = groups.filter(g => g.section !== 'other').map(group => {
     const last = group.lines.map(l => byQuote.get(l.quote))
       .sort((a,b) => (b?.created ?? 0) - (a?.created ?? 0))[0];
     const linked = group.lines.some(l => l.confirmed &&

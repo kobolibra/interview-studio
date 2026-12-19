@@ -39,3 +39,44 @@ it('does not count a dangling story link or unverified resume text',()=>{
   expect(preparation(o,[],false,[]).linked).toBe(0);
   expect(preparation({...o,resume:'missing'},[],false,[]).linked).toBe(1);
 });
+
+import { adaptiveTarget } from '../src/director';
+it('keeps adaptive follow-ups scoped to the same topic and original role',()=>{
+  const prior=answered();
+  const current=structuredClone(prior);
+  expect(adaptiveTarget(current,[prior])).toBeDefined();
+  expect(adaptiveTarget({...current,focusId:'another'},[prior])).toBeUndefined();
+  current.snapshot.opportunity.jd='Changed role.';
+  expect(adaptiveTarget(current,[prior])).toBeUndefined();
+});
+
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { Comparisons } from '../src/evidence';
+import { PracticeDesk } from '../src/PracticeDesk';
+
+it('never previews a private challenge or unseen question on the overview',()=>{
+  const i=answered();
+  i.prepared={design:{jobFunction:'Operations',stages:[{challenge:'Private prompt'}]}} as NonNullable<typeof i.prepared>;
+  const html=renderToStaticMarkup(createElement(PracticeDesk,{
+    sessions:[i],op:i.snapshot.opportunity,zh:false,open:()=>{},
+  }));
+  expect(html).not.toContain('Private prompt');
+  expect(html).toContain('I reviewed it.');
+});
+it('opens comparable scores only with a checked answer and matching materials',()=>{
+  const i=answered();
+  i.assessment={version:'bars-1.0',summary:'Synthetic',items:[{
+    dimension:'content',score:3,status:'assessed',evidence:[{turnId:'a',quote:'I reviewed it.'}],
+    requirementId:'r1',competency:'Review',rationale:'Example',nextPractice:'Explain',
+  }]};
+  const other=structuredClone(i);
+  other.id='later';
+  const html=()=>renderToStaticMarkup(createElement(Comparisons,{sessions:[i,other],zh:true,open:()=>{}}));
+  expect(html()).toContain('回答内容');
+  other.snapshot.opportunity.resume='New CV';
+  expect(html()).toBe('');
+  other.snapshot.opportunity.resume='';
+  other.turns[1].text='Different response';
+  expect(html()).toBe('');
+});

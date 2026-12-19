@@ -8,8 +8,6 @@ import {
   currentSession,
   journey,
   roleMaterials,
-  sessionLabel,
-  resumeLabel,
 } from './journey';
 import { DesignPanel, DesignReport, sharing } from './DesignPanel';
 import { Launch, MaterialBrief, Steps } from './Launch';
@@ -97,6 +95,9 @@ function App() {
       localStorage.getItem('ui-language') || 'English',
     ),
     [filter, setFilter] = useState(''),
+    [historyRole, setHistoryRole] = useState(''),
+    [historyType, setHistoryType] = useState('all'),
+    [historyReturn, setHistoryReturn] = useState(''),
     [active, setActive] = useState<Interview | null>(null),
     [report, setReport] = useState<Interview | null>(null);
   const zh = locale === '中文';
@@ -104,6 +105,10 @@ function App() {
     document.documentElement.lang = zh ? 'zh-CN' : 'en';
   }, [zh]);
   useEffect(() => {
+    if (page === 'Performance' && !report && document.activeElement?.matches('.pastSession')) {
+      document.activeElement.scrollIntoView({block: 'center'});
+      return;
+    }
     window.scrollTo(0, 0);
   }, [page, editor, rawOps.length, active?.id, report?.id]);
   const t = (en: string, cn: string) => (zh ? cn : en);
@@ -123,6 +128,7 @@ function App() {
     setOps(roles);
     setStories(stories);
     setSessions(history);
+    setHistoryRole(id => history.some(s => s.opportunityId === id) ? id : '');
   };
   useEffect(() => {
     refresh().catch(() =>
@@ -298,6 +304,11 @@ function App() {
     setInitialFocus('');
     setEditor(p === 'Studio' && !op ? 'new' : null);
     if (p === 'Studio') origin.current = 'Overview';
+    if (p !== 'Performance') {
+      setHistoryRole('');
+      setHistoryType('all');
+      setHistoryReturn('');
+    }
     setPage(p);
     setReport(null);
     setNotice('');
@@ -748,7 +759,15 @@ function App() {
                   }}
                 />
               ) : sessions.length ? (
-                <History sessions={sessions} zh={zh} open={openSession} />
+                <History sessions={sessions} zh={zh}
+                  role={historyRole} setRole={setHistoryRole}
+                  filter={historyType} setFilter={setHistoryType}
+                  returnId={historyReturn}
+                  open={s => {
+                    setHistoryReturn(s.id);
+                    openSession(s);
+                  }}
+                />
               ) : (
                 <Empty
                   icon={<ChartNoAxesCombined />}
@@ -820,6 +839,15 @@ function App() {
                           {s.version}
                         </span>
                       </div>
+                      {s.confirmed && (
+                        <div className="linkedRoles">
+                          {ops.filter(o => o.requirements.some(r => r.storyId === s.id && r.confirmed))
+                            .map(o => <button key={o.id} onClick={() => {
+                              setSelected(o.id);
+                              go('Opportunities');
+                            }}>{o.company} · {o.role} <ChevronRight size={15}/></button>)}
+                        </div>
+                      )}
                       {(
                         [
                           'situation',
@@ -828,10 +856,10 @@ function App() {
                           'result',
                           'reflection',
                         ] as const
-                      ).map((k) => (
+                      ).filter(k => s[k].trim()).map((k) => (
                         <div className="storypart" key={k}>
                           <span>{storyLabel(k,zh)}</span>
-                          <p>{s[k] || t('Not provided','未填写')}</p>
+                          <p>{s[k]}</p>
                         </div>
                       ))}
                       <div className="sectionhead">
@@ -841,13 +869,17 @@ function App() {
                           {!s.confirmed && (
                             <button
                               onClick={async () => {
-                                await changeStory(s, {
-                                  ...s,
-                                  confirmed: true,
-                                  version: s.version + 1,
-                                  updated: Date.now(),
-                                });
-                                refresh();
+                                try {
+                                  await changeStory(s, {
+                                    ...s,
+                                    confirmed: true,
+                                    version: s.version + 1,
+                                    updated: Date.now(),
+                                  });
+                                  await refresh();
+                                } catch {
+                                  setError(t('Could not confirm the story. Refresh and try again.', '确认失败，请刷新后重试。'));
+                                }
                               }}
                             >
                               <Check size={15} />
@@ -863,8 +895,12 @@ function App() {
                                   t('Delete this story and its current role links? Session snapshots remain.', '删除这段经历和当前岗位关联？历史训练快照会保留。'),
                                 )
                               ) {
-                                await changeStory(s);
-                                refresh();
+                                try {
+                                  await changeStory(s);
+                                  await refresh();
+                                } catch {
+                                  setError(t('Could not delete the story. Refresh and try again.', '删除失败，请刷新后重试。'));
+                                }
                               }
                             }}
                           >
@@ -1454,7 +1490,10 @@ function Setup({
   if (explicit && !choices.includes(explicit)) choices.push(explicit);
   const selectedLine = choices.find((r) => r.id === focus);
   useEffect(() => {
-    if (!selectedLine) setFocus('');
+    if (!selectedLine) {
+      setFocus('');
+      if (mode === 'Focused Drill') setMode('Full Simulation');
+    }
   }, [application.jd]);
   return (
     <div className="setupgrid">
@@ -1492,7 +1531,10 @@ function Setup({
           <select
             name="focusId"
             value={selectedLine?.id ?? ''}
-            onChange={(e) => setFocus(e.target.value)}
+            onChange={(e) => {
+              setFocus(e.target.value);
+              if (!e.target.value && mode === 'Focused Drill') setMode('Full Simulation');
+            }}
           >
             <option value="">{t('Whole role', '岗位全貌')}</option>
             {choices.map((r) => (
@@ -1521,7 +1563,7 @@ function Setup({
                 'Story Rehearsal',
                 'Adaptive Practice',
               ].map((x) => (
-                <option key={x} value={x}>
+                <option key={x} value={x} disabled={x === 'Focused Drill' && !selectedLine}>
                   {settingLabel(x, t)}
                 </option>
               ))}
@@ -1557,7 +1599,7 @@ function Setup({
           </label>
           <label>
             {t('Interview language', '面试语言')}
-            <select name="language">
+            <select name="language" defaultValue={zh ? '中文' : 'English'}>
               <option>English</option>
               <option>中文</option>
             </select>

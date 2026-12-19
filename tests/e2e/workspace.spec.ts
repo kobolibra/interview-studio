@@ -85,7 +85,7 @@ test('local preparation, practice, review and persistence', async ({
   });
   await page.reload();
   await page.getByRole('button', { name: 'Performance', exact: true }).click();
-  await expect(page.getByText('Transaction Banking Manager')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Benchmark Bank · Transaction Banking Manager/ })).toBeVisible();
   expect(errors).toEqual([]);
   expect(
     await page.evaluate(

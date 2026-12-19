@@ -16,6 +16,7 @@ export function PracticeDesk({
   const target = latest.snapshot.opportunity;
   const n = zh ? 1 : 0;
   const answer = latest.turns.filter(t => t.speaker === 'candidate').at(-1);
+  const count = latest.turns.filter(t => t.speaker === 'candidate' && t.text.trim()).length;
   const q = answer && !latest.prepared ? probe(latest, answer.text, zh)?.question : undefined;
   return (
     <section className="desk">
@@ -28,7 +29,7 @@ export function PracticeDesk({
           {target.company} ·{' '}
           {latest?.prepared?.design.jobFunction ??
             mandate(target)?.label[n] ??
-            target.domain}
+            (zh && target.domain === 'General professional' ? '通用岗位' : target.domain)}
         </p>
         <button className="primary" onClick={() => open(latest)}>
           {zh ? '查看复盘' : 'Review session'}
@@ -40,8 +41,8 @@ export function PracticeDesk({
         </span>
         <p>{q ?? answer?.text ?? (zh ? '这场训练没有作答。' : 'No answer recorded.')}</p>
         <small>
-          {new Date(latest.created).toLocaleDateString(zh ? 'zh-CN' : 'en-GB')} · {latest.turns.filter(t => t.speaker === 'candidate').length}
-          {zh ? ' 次作答' : ' answers'}
+          {new Date(latest.created).toLocaleDateString(zh ? 'zh-CN' : 'en-GB')} · {count}
+          {zh ? ' 次作答' : count === 1 ? ' answer' : ' answers'}
         </small>
       </div>
     </section>

@@ -1,3 +1,4 @@
+import { settingLabel } from './settingLabel';
 import { profile, profiles } from './profiles';
 import { resumeClues } from './director';
 import { planRequirements } from './blueprint';
@@ -72,7 +73,7 @@ export function EvidenceLink({
               })
             }
           >
-            <option value="">No résumé context / 不使用简历</option>
+            <option value="">{zh ? '不使用简历' : 'No résumé context'}</option>
             {[
               ...new Set(
                 op.resume
@@ -128,24 +129,42 @@ export function EvidenceLink({
 }
 
 export function Comparisons({
+  open,
   sessions,
   zh,
 }: {
+  open: (session: Interview) => void;
   sessions: Interview[];
   zh: boolean;
 }) {
+  const t = (en:string,cn:string) => zh ? cn : en;
+  const dimensions = {
+    content: t('Content','回答内容'),
+    communication: t('Communication','表达与结构'),
+    'professional-judgment': t('Professional judgment','专业判断'),
+    'challenge-handling': t('Handling challenges','应对追问'),
+  };
   const groups = new Map<
     string,
-    { label: string; points: { date: number; score: number }[] }
+    { label: string; points: { session: Interview; score: number }[] }
   >();
+  const materials = new Map<string, number>();
   for (const i of sessions) {
     if (i.status !== 'ended' || !i.assessment) continue;
     try {
       const a = verifyAssessment(i.assessment, i);
+      const source = JSON.stringify([
+        i.snapshot.opportunity.jd, i.snapshot.opportunity.resume,
+        i.prepared?.documents, i.prepared?.design.stages.map(s => s.standard),
+      ]);
+      if (!materials.has(source)) materials.set(source, materials.size);
       for (const item of a.items) {
         if (!item.score) continue;
         const key = JSON.stringify([
           i.opportunityId,
+          materials.get(source),
+          i.retryOf?.sessionId,
+          i.retryOf?.turnId,
           i.mode,
           i.focusId,
           i.snapshot.opportunity.level,
@@ -169,18 +188,19 @@ export function Comparisons({
         if (!groups.has(key))
           groups.set(key, {
             label: [
+              i.snapshot.opportunity.company,
               i.snapshot.opportunity.role,
               item.competency,
-              item.dimension,
-              i.round,
-              i.pressure,
+              dimensions[item.dimension],
+              settingLabel(i.round,t,true),
+              settingLabel(i.pressure,t),
               i.rubricVersion,
             ].join(' · '),
             points: [],
           });
         const points = groups.get(key)!.points;
-        if (!points.some((p) => p.date === i.created))
-          points.push({ date: i.created, score: item.score });
+        if (!points.some((p) => p.session.id === i.id))
+          points.push({ session: i, score: item.score });
       }
     } catch {
       continue;
@@ -191,21 +211,22 @@ export function Comparisons({
   );
   if (!comparable.length) return null;
   return (
-    <section className="comparisons">
-      <h2>{zh ? '可比较的训练' : 'Comparable practice'}</h2>
+    <details className="comparisons">
+      <summary>{t('Compare scored dimensions','对比已评分维度')} · {comparable.length}</summary>
+      <p>{t('Up to five matching sessions per dimension. Open a score to check the original answer. A score change alone does not establish improvement.', '每个维度显示最近五次条件匹配的记录。点击分数回看原答，分数变化仍需结合原文判断。')}</p>
       {comparable.map((g, n) => (
         <div key={n}>
           <p>{g.label}</p>
           {g.points
-            .sort((a, b) => a.date - b.date)
+            .sort((a, b) => a.session.created - b.session.created)
             .slice(-5)
             .map((p) => (
-              <span key={p.date} className="tag">
-                {new Date(p.date).toLocaleDateString()} · {p.score}/5
-              </span>
+              <button key={p.session.id} onClick={()=>open(p.session)}>
+                {new Date(p.session.created).toLocaleString(zh?'zh-CN':'en-GB',{dateStyle:'short',timeStyle:'short'})} · {p.score}/5
+              </button>
             ))}
         </div>
       ))}
-    </section>
+    </details>
   );
 }

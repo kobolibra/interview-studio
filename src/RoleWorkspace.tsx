@@ -67,6 +67,7 @@ export function RoleWorkspace({
           stories={stories}
           zh={zh}
           addStory={addStory}
+          open={open}
           practice={start}
           save={save}
         />
