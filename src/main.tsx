@@ -2258,8 +2258,8 @@ function SessionPanel({
           {current.turns.map((t) => (
             <div className={`turn ${t.speaker}`} key={t.id}>
               <span>
-                {t.speaker === 'candidate' ? 'YOU' : 'INTERVIEWER'}
-                <small>{new Date(t.at).toLocaleTimeString()}</small>
+                {t.speaker === 'candidate' ? (zh ? '你' : 'YOU') : (zh ? '面试官' : 'INTERVIEWER')}
+                <small>{new Date(t.at).toLocaleTimeString(zh ? 'zh-CN' : 'en-GB')}</small>
               </span>
               <p>{t.text}</p>
             </div>
@@ -2587,7 +2587,7 @@ function Report({
                       ? '你'
                       : '面试官'
                     : t.speaker}
-                  <small>{new Date(t.at).toLocaleTimeString()}</small>
+                  <small>{new Date(t.at).toLocaleTimeString(zh ? 'zh-CN' : 'en-GB')}</small>
                 </span>
                 <div>
                   <p>{t.text}</p>

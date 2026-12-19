@@ -82,7 +82,7 @@ export function RoleWorkspace({
             <summary>
               {label} ·{' '}
               {value.trim()
-                ? value.length.toLocaleString() + t(' characters', ' 字')
+                ? value.length.toLocaleString(zh ? 'zh-CN' : 'en-GB') + t(' characters', ' 字')
                 : t('Empty', '空')}
             </summary>
             <div className="sourcequote">{value}</div>
@@ -180,7 +180,7 @@ function Dossier({
         <div>
           <div className="eyebrow">
             {t('ROLE DETAILS', '岗位详情')} ·{' '}
-            {new Date(op.created).toLocaleDateString()}
+            {new Date(op.created).toLocaleDateString(t('en-GB', 'zh-CN'))}
           </div>
           <h2>{op.role}</h2>
           <p>

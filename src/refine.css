@@ -80,3 +80,12 @@
   .storyActions button:nth-child(2):not(.iconbutton) {grid-column:1/-1}
   .storyActions button {min-height:44px}
 }
+
+@media (max-width:480px) {
+  .designDialog .sectionhead {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;
+    align-items:center;margin-bottom:10px;padding-block:8px
+  }
+  .designDialog .sectionhead h2 {line-height:1.25;margin:0}
+  .designDialog .sectionhead button {padding-inline:12px;min-height:44px}
+}

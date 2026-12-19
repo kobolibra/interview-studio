@@ -1,3 +1,4 @@
+import { levelLabel } from './journey';
 import { settingLabel } from './settingLabel';
 import { useState, useRef, useEffect } from 'react';
 import type { Interview } from './domain';
@@ -148,6 +149,7 @@ export function DesignPanel({
       <dialog
         ref={modal}
         className="designDialog"
+        aria-labelledby="approval-heading"
         onCancel={(e) => {
           if (busy) e.preventDefault();
           else {
@@ -157,7 +159,7 @@ export function DesignPanel({
         }}
       >
         <div className="sectionhead">
-          <h2>{t('Interview materials', '面试材料')}</h2>
+          <h2 id="approval-heading">{t('Interview materials', '面试材料')}</h2>
           <button
             disabled={busy}
             onClick={() => {
@@ -170,7 +172,7 @@ export function DesignPanel({
           </button>
         </div>
         <p>
-          {o.role} · {settingLabel(o.level, t)} · {settingLabel(i.round, t, true)} · {settingLabel(i.mode, t)} · {i.minutes} {t('min', '分钟')} ·{' '}
+          {o.role} · {levelLabel(o.level, t)} · {settingLabel(i.round, t, true)} · {settingLabel(i.mode, t)} · {i.minutes} {t('min', '分钟')} ·{' '}
           {settingLabel(i.pressure, t)} · {i.language}
         </p>
         <p>

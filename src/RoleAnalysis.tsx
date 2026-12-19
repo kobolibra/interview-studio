@@ -39,7 +39,7 @@ export function RoleAnalysis({
     <section className="roleAnalysis">
       <h2>{t('What this role requires', '岗位看重什么')}</h2>
       {topics.length > 0 && <div className="roleCounts">
-        <span><b>{topics.length}</b>{t('Topics','主题')}</span>
+        <span><b>{topics.length}</b>{t(topics.length === 1 ? 'Topic' : 'Topics','主题')}</span>
         <span><b>{done}</b>{t('Practised individually','已专项作答')}</span>
         <span><b>{linked}</b>{t('With evidence','已关联材料')}</span>
       </div>}
@@ -54,7 +54,7 @@ export function RoleAnalysis({
             {source.id === latest?.id
               ? t('Session plan', '本场方案')
               : t('Earlier plan', '往期方案')}{' '}
-            · {new Date(source.created).toLocaleString()} ·{' '}
+            · {new Date(source.created).toLocaleString(zh ? 'zh-CN' : 'en-GB')} ·{' '}
             {t('Fit hypotheses only', '匹配判断有待验证')}
           </p>
           {plan.design.stages.map((s, n) => (

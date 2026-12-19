@@ -78,6 +78,11 @@ for (const zh of [false, true]) for (const width of [320, 390, 1366]) {
       await button(t('Review materials & design interview', '核对材料并定制面试')).click();
       const dialog = page.getByRole('dialog');
       await expect(dialog).toContainText(t('Hiring Manager', '用人经理'));
+      await expect(dialog).toHaveAccessibleName(t('Interview materials','面试材料'));
+      await expect.poll(() => dialog.locator('.sectionhead').evaluate(e => {
+        const [heading,close] = Array.from(e.children, node => node.getBoundingClientRect());
+        return heading.right <= close.left && close.bottom >= heading.top && heading.bottom >= close.top;
+      })).toBe(true);
       await capture('consent');
       await dialog.getByRole('checkbox').check();
       await dialog.getByLabel(zh ? /简历全文/ : /Résumé text/).fill('Redacted synthetic copy');
