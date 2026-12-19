@@ -1,3 +1,4 @@
+import { settingLabel } from './settingLabel';
 import { ArrowRight, History } from 'lucide-react';
 import type { Interview, Opportunity } from './domain';
 import { sessionLabel, resumeLabel } from './journey';
@@ -39,7 +40,7 @@ export function StudioEntry({
             </strong>
             <small>
               {sessionLabel(latest, t)} · {resumeLabel(latest, t)} ·{' '}
-              {latest.round}
+              {settingLabel(latest.round, t, true)}
             </small>
           </span>
           <b>

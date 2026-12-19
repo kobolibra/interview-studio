@@ -75,6 +75,7 @@ for (const zh of [false, true]) for (const width of [320, 390, 1366]) {
     await capture('setup');
     await button(t('Review materials & design interview', '核对材料并定制面试')).click();
     const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText(t('Hiring Manager', '用人经理'));
     await capture('consent');
     await dialog.getByRole('checkbox').check();
     await dialog.getByLabel(zh ? /简历全文/ : /Résumé text/).fill('Redacted synthetic copy');
@@ -99,6 +100,7 @@ for (const zh of [false, true]) for (const width of [320, 390, 1366]) {
     await page.getByLabel(t('Your response', '你的回答')).fill(quote);
     await button(t('Pause', '暂停')).click();
     await button(t('Save & leave', '保存并离开')).click();
+    await expect(page.locator('.continueRow')).toContainText(t('Hiring Manager', '用人经理'));
     await capture('resume');
     await page.locator('.continueRow').press('Enter');
     await button(t('Use offline text', '使用离线文字练习')).click();

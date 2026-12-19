@@ -1,3 +1,4 @@
+import { settingLabel } from './settingLabel';
 import { AssessmentReview } from './AssessmentReview';
 import { guestOpening, guestNext } from './localInterview';
 import { RoleWorkspace } from './RoleWorkspace';
@@ -1526,18 +1527,9 @@ function Setup({
                 'Focused Drill',
                 'Story Rehearsal',
                 'Adaptive Practice',
-              ].map((x, n) => (
+              ].map((x) => (
                 <option key={x} value={x}>
-                  {t(
-                    x,
-                    [
-                      '正式模拟',
-                      '教练辅导',
-                      '专项练习',
-                      '经历演练',
-                      '自适应训练',
-                    ][n],
-                  )}
+                  {settingLabel(x, t)}
                 </option>
               ))}
             </select>
@@ -1553,20 +1545,9 @@ function Setup({
                 'Case',
                 'Executive',
                 'Offer Discussion',
-              ].map((x, n) => (
+              ].map((x) => (
                 <option key={x} value={x}>
-                  {t(
-                    x,
-                    [
-                      '用人经理',
-                      '招聘初筛',
-                      '行为与胜任力',
-                      '专业与技术',
-                      '案例分析',
-                      '高管面试',
-                      '录用谈判',
-                    ][n],
-                  )}
+                  {settingLabel(x, t, true)}
                 </option>
               ))}
             </select>
@@ -2435,10 +2416,7 @@ function Report({
         <span className="eyebrow">{t('SESSION REVIEW', '面试复盘')}</span>
         <h2>{i.snapshot.opportunity.role}</h2>
         <p>
-          {i.snapshot.opportunity.company} · {zh ? ({
-            'Focused Drill': '专项练习', 'Full Simulation': '正式模拟', Coaching: '教练辅导',
-            'Story Rehearsal': '经历演练', 'Adaptive Practice': '自适应训练',
-          }[i.mode] ?? i.mode) : i.mode} · {i.language} ·{' '}
+          {i.snapshot.opportunity.company} · {settingLabel(i.mode, t)} · {i.language} ·{' '}
           {i.rubricVersion}
         </p>
         <span className="tag">

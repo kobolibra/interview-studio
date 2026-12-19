@@ -1373,5 +1373,5 @@ main .settings {
 }
 @media (max-width: 359px) {
   .headTools .localbadge { display: none; }
-  .studioEntry label { flex-basis: 155px; }
+  .studioEntry label { flex-basis: 100%; }
 }

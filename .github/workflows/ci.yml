@@ -22,7 +22,7 @@ jobs:
           export CHROMIUM_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
           test -x "$CHROMIUM_PATH"
           "$CHROMIUM_PATH" --version
-          ./node_modules/.bin/playwright test tests/e2e/experience.spec.ts --project=desktop-chrome --workers=1 --reporter=line
+          ./node_modules/.bin/playwright test tests/e2e/{experience,launch,workspace,design,accessibility}.spec.ts --project=desktop-chrome --workers=1 --reporter=line
       - name: Save synthetic UI evidence
         if: always() && github.event_name == 'push' && github.ref == 'refs/heads/review/interview-playwright-20261219'
         uses: actions/upload-artifact@v4
@@ -34,7 +34,7 @@ jobs:
       - name: Include synthetic screenshots in the review log
         if: always() && github.event_name == 'push' && github.ref == 'refs/heads/review/interview-playwright-20261219'
         run: |
-          for shot in test-results/screens/desktop-chrome-*.png; do
+          for shot in test-results/screens/*.png; do
             echo "SHOT_START $(basename "$shot")"
             base64 -i "$shot" | tr -d '\n' | fold -w 3000
             echo

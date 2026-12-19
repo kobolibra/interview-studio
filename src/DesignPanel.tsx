@@ -1,3 +1,4 @@
+import { settingLabel } from './settingLabel';
 import { useState, useRef, useEffect } from 'react';
 import type { Interview } from './domain';
 import { context, validatePlan, type Prepared } from './blueprint';
@@ -169,8 +170,8 @@ export function DesignPanel({
           </button>
         </div>
         <p>
-          {o.role} · {o.level} · {i.round} · {i.mode} · {i.minutes} min ·{' '}
-          {i.pressure} · {i.language}
+          {o.role} · {settingLabel(o.level, t)} · {settingLabel(i.round, t, true)} · {settingLabel(i.mode, t)} · {i.minutes} {t('min', '分钟')} ·{' '}
+          {settingLabel(i.pressure, t)} · {i.language}
         </p>
         <p>
           {t(
