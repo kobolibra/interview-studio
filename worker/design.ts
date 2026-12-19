@@ -1,4 +1,4 @@
-import { isHeading } from '../src/roleMap';
+import { isHeading, isRoleMetadata } from '../src/roleMap';
 import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
 import {
@@ -109,6 +109,10 @@ export function interviewSources(
   const { focus, jd, resume } = input.documents;
   const scoped = input.mode === 'Focused Drill' && focus ? focus : jd;
   const lookup = sourceIndex(scoped, 'J');
+  // Keep the approved copy intact, but do not offer labels as evidence IDs.
+  for (const [id, text] of lookup) {
+    if (isRoleMetadata(text, input.role)) lookup.delete(id);
+  }
   if (!lookup.size) throw Error('No interviewable JD text');
   return { jd: lookup, cv: sourceIndex(resume, 'C') };
 }

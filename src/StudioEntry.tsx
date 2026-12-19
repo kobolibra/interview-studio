@@ -1,8 +1,11 @@
+import { settingLabel } from './settingLabel';
 import { ArrowRight, History } from 'lucide-react';
 import type { Interview, Opportunity } from './domain';
-import { sessionLabel, resumeLabel, journey } from './journey';
+import { sessionLabel, resumeLabel } from './journey';
 
 export function StudioEntry({
+  selected,
+  add,
   pending: latest,
   roles,
   sessions,
@@ -10,6 +13,8 @@ export function StudioEntry({
   open,
   setup,
 }: {
+  selected: Opportunity;
+  add: () => void;
   pending?: Interview;
   roles: Opportunity[];
   sessions: Interview[];
@@ -17,7 +22,8 @@ export function StudioEntry({
   open: (s: Interview) => void;
   setup: (o: Opportunity) => void;
 }) {
-  if (!roles.length) return null;
+  const completed = sessions.find((s) =>
+    s.opportunityId === selected.id && s.status === 'ended');
   return (
     <div className="studioEntry">
       {latest && (
@@ -34,7 +40,7 @@ export function StudioEntry({
             </strong>
             <small>
               {sessionLabel(latest, t)} · {resumeLabel(latest, t)} ·{' '}
-              {latest.round}
+              {settingLabel(latest.round, t, true)}
             </small>
           </span>
           <b>
@@ -45,29 +51,27 @@ export function StudioEntry({
       <label>
         {t('Use a saved role', '使用已有岗位')}
         <select
-          value=""
+          value={selected.id}
           onChange={(e) => {
             const role = roles.find((o) => o.id === e.target.value);
             if (!role) return;
-            const { pending } = journey(role, sessions);
-            if (pending) open(pending);
-            else setup(role);
+            setup(role);
           }}
         >
-          <option value="">{t('Choose a role…', '选择岗位…')}</option>
-          {roles.map((o) => {
-            const { pending } = journey(o, sessions);
-            return (
-              <option key={o.id} value={o.id}>
-                {o.company} · {o.role} —{' '}
-                {pending
-                  ? sessionLabel(pending, t)
-                  : t('Set up interview', '设置面试')}
-              </option>
-            );
-          })}
+          {roles.map((o) => (
+            <option key={o.id} value={o.id}>{o.company} · {o.role}</option>
+          ))}
         </select>
       </label>
+      <div className="actions">
+        <button type="button" onClick={add}>{t('New role', '新建岗位')}</button>
+        {completed && (
+          <button type="button" onClick={() => open(completed)}>
+            {t('Review last session', '复盘上一次训练')}
+          </button>
+        )}
+      </div>
+      {latest && <p className="mapNote">{t('Setup below starts a separate session. Saved sessions stay unchanged.', '下方设置用于新开一场，不会覆盖已保存的训练。')}</p>}
     </div>
   );
 }

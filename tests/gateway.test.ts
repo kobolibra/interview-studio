@@ -160,3 +160,35 @@ it('designs an unknown role through the authenticated SDK with approved document
   expect(String(fetcher.mock.calls[0][1].body)).not.toContain('secret-note');
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
+
+it.each([
+  ['empty array', 'empty', 502],
+  ['wrong quote', 'wrong', 502],
+  ['valid but unscored', 'none', 200],
+  ['matching quote', 'ok', 200],
+] as const)('assessment route with synthetic provider: %s', async (_, scenario, expected) => {
+  const i = fixture();
+  i.status = 'ended';
+  i.turns = [{ id: 'a1', speaker: 'candidate', text: 'I mapped exceptions.', at: Date.now() }];
+  const none = scenario === 'none';
+  const output = {
+    version: 'bars-1.0', summary: 'Synthetic only',
+    items: scenario === 'empty' ? [] : [{
+      competency: 'Controls', dimension: 'content',
+      status: none ? 'insufficient-evidence' : 'assessed',
+      score: none ? null : 3, requirementId: none ? null : 'r1',
+      rationale: 'Synthetic', nextPractice: 'Explain the check.',
+      evidence: none ? [] : [{ turnId: 'a1', quote: scenario === 'wrong' ? 'Unsupported' : 'I mapped exceptions.' }],
+    }],
+  };
+  const provider = vi.fn(async () => Response.json({
+    candidates: [{ content: { parts: [{ text: JSON.stringify(output) }] } }],
+  }));
+  vi.stubGlobal('fetch', provider);
+  const response = await request('/api/assess', origin, i);
+  expect(provider).toHaveBeenCalledTimes(1);
+  expect(response.status).toBe(expected);
+  const result = await response.json();
+  if (expected === 200) expect(result).toEqual(output);
+  else expect(result).not.toHaveProperty('items');
+});

@@ -16,3 +16,39 @@ jobs:
       - run: npm ci --include=optional
       - run: npm test
       - run: npm run build
+
+  browser:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 12
+    env:
+      CHROMIUM_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --include=optional
+      - run: npm run build
+
+      - name: Verify bilingual text journeys in preinstalled Chrome
+        run: |
+          test -x "$CHROMIUM_PATH"
+          "$CHROMIUM_PATH" --version
+          ./node_modules/.bin/playwright test tests/e2e/{experience,launch,workspace,design,accessibility}.spec.ts --project=desktop-chrome --workers=1 --reporter=line
+      - name: Exercise the production guest build without API access
+        run: |
+          ./node_modules/.bin/vite preview --host 127.0.0.1 --strictPort &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl -fsS --retry 8 --retry-connrefused http://127.0.0.1:4173/ >/dev/null
+          node scripts/check-guest.mjs
+      - name: Save synthetic UI evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: interview-browser-evidence
+          path: test-results/screens/
+          retention-days: 3
+          if-no-files-found: error

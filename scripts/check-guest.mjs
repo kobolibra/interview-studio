@@ -65,7 +65,7 @@ try {
         0,
       );
     };
-    await blank();
+    await page.locator('.setupRole').waitFor();
     assert.match(
       await page.locator('.continueRow').innerText(),
       /Résumé saved/,
@@ -99,13 +99,14 @@ try {
     await page.locator('.retryCompare').scrollIntoViewIfNeeded();
     await snap('comparison');
     await button('Studio').click();
-    await blank();
-    await page.getByLabel('Use a saved role').selectOption({ index: 1 });
+    await button('Review last session').waitFor();
+    assert.match(await page.locator('.setupRole').innerText(), /Example Funds/i);
     assert.match(
       await page.locator('.fileBrief').textContent(),
       /reconciled portfolio records/,
     );
     await button('Studio').click();
+    await button('New role').click();
     await blank();
     await page.locator('[name=company]').fill('Another institution');
     await page.locator('[name=role]').fill('Payments Lead');
@@ -128,6 +129,7 @@ try {
       'clean Studio re-entry, role reuse, second role isolation, original report verified',
     );
     await button('Studio').click();
+    await button('New role').click();
     await blank();
     await page.getByLabel('Company').fill('Example Operations');
     await page.locator('[name=role]').fill('Middle Office Lead');

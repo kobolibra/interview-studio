@@ -25,9 +25,9 @@ const topics: Topic[] = [
     '项目交付',
   ],
   [
-    /tight controls|front.to.back controls|控制.*流程|严格控制/i,
-    'Process redesign and front-to-back controls',
-    '流程改造与端到端控制',
+    /tight controls.*front.to.back|front.to.back controls|从前到后严格控制/i,
+    'Front-to-back controls',
+    '端到端控制',
   ],
   [
     /collaborat.*stakeholders|与.*利益相关者.*合作/i,
@@ -69,6 +69,14 @@ const key = (s: string) =>
     .replace(/[:：.。\s*]+$/u, '')
     .trim()
     .toLowerCase();
+export function isRoleMetadata(text: string, role: string) {
+  const line = key(text);
+  return line === key(role) ||
+    /^(?:test data only|for testing only|synthetic data only|仅供测试|测试数据|仅供演示)$/.test(line) ||
+    /^(?:job title|position|role|company|location|职位名称|工作地点|公司名称)\s*[:：]/.test(line);
+}
+const taskPattern = /^(?:(?:you will|you[’']ll|responsible for) )?(?:lead|restore|establish|manage|own|monitor|design|build|deliver|drive|support|prepare|review|develop|assess|oversee|execute|maintain|coordinate|reconcile|analy[sz]e|partner|ensure|implement|conduct|advise|create|work|collaborate|report|handle|provide|run|define|track|resolve|supervise|perform|identify|evaluate|assist|organize|plan|improve)\s+\S|^(?:负责|管理|参与|推动|设计|制定|执行|维护|分析|协调|主导|协助|跟踪|审核|监督|支持|建立|完成|开展|独立负责|领导|与.+合作).+/i;
+
 export function heading(s: string): Section | undefined {
   const h = key(s);
   if (
@@ -118,7 +126,7 @@ const preference =
 // Themes group related text, never replace the original JD or declare translations equivalent.
 export function roleMap(o: Opportunity, zh: boolean): Theme[] {
   const themes = new Map<string, Theme>();
-  let section: Section = 'work';
+  let section: Section | undefined;
   for (const r of o.requirements) {
     const q = r.quote.trim();
     if (
@@ -139,20 +147,23 @@ export function roleMap(o: Opportunity, zh: boolean): Theme[] {
       /^(?:https?:\/\/|apply now|equal opportunity employer|立即申请)/i.test(q)
     )
       continue;
+    // Unlabelled prose is source material until we have a positive signal.
+    const line = key(q);
+    const metadata = isRoleMetadata(q, o.role) || line === key(o.company);
+    const action = taskPattern.test(line);
     const years = q.match(
       /(\d+)\s*(\+(?=\s*(?:years?|年))|年以上|年及以上|years? or more|years?|年)/i,
     );
     const split = q.search(/\b(?:ideally|preferably)\b|最好/i);
     const mixed = split > 0 && !!years;
-    const kind: Section =
-      section === 'preferred' || (!mixed && preference.test(q))
-        ? 'preferred'
-        : section === 'criteria' ||
-            years ||
-            /\b(?:must|required|qualification|degree)\b|必须|资格|学历/i.test(q)
-          ? 'criteria'
-          : 'work';
-    const topic = topics.find(([re]) => re.test(q));
+    let kind: Section = 'other';
+    if (!metadata) {
+      if (section === 'preferred' || (!mixed && preference.test(q))) kind = 'preferred';
+      else if (section === 'criteria' || years ||
+        /\b(?:must|required|qualification|degree)\b|必须|资格|学历/i.test(q)) kind = 'criteria';
+      else if (section === 'work' || action) kind = 'work';
+    }
+    const topic = kind !== 'other' && topics.find(([re]) => re.test(q));
     const duration = years
       ? years[1] + (/\+|以上|or more/.test(years[2]) ? '+' : '')
       : '';
@@ -196,6 +207,7 @@ export function focusOptions(
   groups = roleMap(o, zh),
 ) {
   return groups
+    .filter((g) => g.section !== 'other')
     .flatMap((g) => {
       const primary = g.primary;
       // Preserve distinct same-language choices, plus all user-linked sources.

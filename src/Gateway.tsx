@@ -51,7 +51,7 @@ export function GatewayStatus({ zh }: { zh: boolean }) {
     setBusy(true);
     try {
       const { benchmark } = await import('./diagnostics');
-      setResult(await benchmark(voice, setResult));
+      setResult(await benchmark(voice, setResult, zh));
     } catch {
       setResult(
         t('Test failed. No automatic retry.', '验证失败，未自动重试。'),

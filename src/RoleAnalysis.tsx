@@ -158,11 +158,19 @@ export function RoleAnalysis({
           );
         })}
       </div>
-      {!groups.length && (
+      {groups.some((g) => g.section === 'other') && (
+        <details className="sourceOnly">
+          <summary>{t('Other JD excerpts · reference only', '其他 JD 原文 · 仅供参考')}</summary>
+          <p>{t('These lines may be titles, notes or unclear requirements. They are excluded from topic practice.', '这些内容可能是标题、备注或含义不明确的要求，不作为练习主题。')}</p>
+          {groups.filter((g) => g.section === 'other').flatMap((g) =>
+            g.lines.map((r) => <blockquote key={r.id}>{r.quote}</blockquote>))}
+        </details>
+      )}
+      {!groups.some((g) => g.section !== 'other') && (
         <p>
           {t(
-            'See the JD in Materials. You can still design an interview from the full text.',
-            '请在原始材料中查看完整 JD。仍可使用全文定制面试。',
+            'See the JD in Materials.',
+            '请在原始材料中查看完整 JD。',
           )}
         </p>
       )}
