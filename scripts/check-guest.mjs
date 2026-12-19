@@ -11,9 +11,9 @@ const browser = await chromium.launch({
 });
 try {
   await mkdir('test-results/screens', { recursive: true });
-  for (const width of [1440, 390]) {
+  for (const width of [1440, 390, 320]) {
     const page = await browser.newPage({
-      viewport: { width, height: width === 390 ? 844 : 960 },
+      viewport: { width, height: width === 320 ? 640 : width === 390 ? 844 : 960 },
     });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.name));
@@ -74,7 +74,7 @@ try {
     await page.reload();
     await button('Resume session').click();
     assert.equal(await answer.inputValue(), draft);
-    if (width === 390) {
+    if (width <= 390) {
       const submit = await button('Save response & continue').boundingBox();
       const nav = await page.locator('.sidebar').boundingBox();
       assert(

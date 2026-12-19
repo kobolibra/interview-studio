@@ -101,6 +101,7 @@ for (const zh of [false, true]) for (const width of [320, 390, 1366]) {
       await button(t('Practise without an AI plan', '直接练习，不生成 AI 方案')).click();
       await button(t('Use offline text', '使用离线文字练习')).click();
       await page.getByLabel(t('Your response', '你的回答')).fill(quote);
+      await expect(page.locator('.studiobar')).toContainText(t('Hiring Manager', '用人经理'));
       await button(t('Pause', '暂停')).click();
       await button(t('Save & leave', '保存并离开')).click();
       await expect(page.locator('.continueRow')).toContainText(t('Hiring Manager', '用人经理'));

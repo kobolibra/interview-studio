@@ -1884,7 +1884,7 @@ function SessionPanel({
     >
       <div className="studiobar">
         <span>
-          {current.snapshot.opportunity.company} / {current.round}
+          {current.snapshot.opportunity.company} / {settingLabel(current.round, (en, cn) => zh ? cn : en, true)}
         </span>
         <span className="clock">
           {Math.floor(elapsed / 60)

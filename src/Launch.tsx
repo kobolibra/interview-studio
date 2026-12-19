@@ -126,10 +126,9 @@ export function Launch({
           <h1>
             {op
               ? t('Your next interview', '下一场面试')
-              : t(
-                  'Practice for the role you want.',
-                  '为目标岗位，准备一场面试。',
-                )}
+              : zh
+                ? <>为目标岗位，<wbr />准备一场面试。</>
+                : 'Practice for the role you want.'}
           </h1>
           {op ? (
             <label className="coverRole">
