@@ -98,3 +98,23 @@ export async function deleteData() {
       sessionStorage.removeItem('resume:' + id);
     }
 }
+
+// A revision changes only current links. A saved interview owns its snapshot.
+export async function changeStory(previous: Story, next?: Story) {
+  await db.transaction('rw', db.stories, db.opportunities, async () => {
+    const current = await db.stories.get(previous.id);
+    if (!current || current.version !== previous.version || current.updated !== previous.updated)
+      throw new Error('Story changed');
+    if (next) await db.stories.put(storySchema.parse(next));
+    else await db.stories.delete(previous.id);
+    if (!next?.confirmed) {
+      await db.opportunities.filter(o => o.requirements.some(r => r.storyId === previous.id))
+        .modify(o => {
+          for (const r of o.requirements) if (r.storyId === previous.id) {
+            delete r.storyId;
+            r.confirmed = !!r.cvLine && o.resume.includes(r.cvLine);
+          }
+        });
+    }
+  });
+}

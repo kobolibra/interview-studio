@@ -1,0 +1,91 @@
+/* Give returning candidates more room for the current role and its next step. */
+.cover.returning .coverCopy {padding-block:clamp(22px,3vw,36px);width:70%}
+.returning .soundprint {width:43%}
+.returning h1 {font-size:clamp(26px,3.2vw,42px);margin:14px 0;max-width:none}
+.returning .coverRole {margin:12px 0 0}
+.returning .coverActions {margin-top:15px}
+.routePanel {
+  display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);
+  gap:clamp(20px,3vw,42px);background:#fff;border:1px solid var(--border);
+  padding:clamp(20px,2.5vw,32px);border-radius:16px;margin:20px 0;
+  overflow-wrap:anywhere;align-items:center;
+}
+.routeTitle,.routeLinks,.routeLabel,.routeActions,.historyAction,.historySummary,
+.roleCounts,.roleCounts span {display:flex;align-items:center;gap:9px}
+.routeTitle,.historySummary {justify-content:space-between}
+.routeTitle strong {font-size:15px;font-weight:550}
+.routeTitle b {font-size:28px;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.routeTitle b span {font-size:16px;color:var(--muted);font-weight:400}
+.routeTrack {height:7px;border-radius:4px;background:#e6efec;overflow:hidden;margin:12px 0}
+.routeTrack div {height:100%;background:#21756b;border-radius:inherit}
+.routeStats small,.routeLinks,.historySummary,.pastSession small,.modeHint,.routeNext p {
+  color:var(--muted);font-size:14px;font-weight:400;line-height:1.55
+}
+.routeStats small {display:block}
+.routeLinks {margin-top:16px;color:var(--green)}
+.routeNext {padding-left:clamp(18px,3vw,42px);border-left:1px solid var(--border)}
+.routeLabel,.activityFlag {color:var(--green);font-size:13px;font-weight:600}
+.routeNext h2 {font-size:clamp(20px,2vw,26px);margin:9px 0 6px;line-height:1.28;letter-spacing:-.023em}
+.routeNext p {margin:0 0 14px}
+.routeActions,.historySummary,.roleCounts {flex-wrap:wrap}
+.routeActions button {font-size:14px;min-height:42px}
+.roleCounts {margin:15px 0 18px;gap:12px 24px;border-block:1px solid var(--border);padding:14px 0}
+.roleCounts span {font-size:14px;color:var(--muted)}
+.roleCounts b {font-size:21px;font-weight:550;color:var(--green)}
+.roleAnalysis summary .activityFlag {color:#176556;font-weight:500}
+.modeHint {padding:0 0 0 12px;border-left:2px solid #86b4a9;margin:0 0 18px}
+.historyFilters {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px}
+.historyFilters label,.historyFilters select,.pastSession > div,.pastSession {min-width:0;max-width:100%}
+.historySummary {padding:12px 0;border-bottom:1px solid var(--border)}
+.historySummary strong {color:var(--green)}
+.historyAction {color:var(--green);font-size:14px}
+.historyQuestion {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;font-weight:400;line-height:1.5;margin:6px 0}
+.pastSession {overflow-wrap:anywhere}
+.pastSession:hover {background:#eef5f2}
+.pastSession small {font-size:13px}
+.storageScope {font-variant-numeric:tabular-nums;color:var(--green)}
+.story .sectionhead,.story .actions {flex-wrap:wrap}
+@media (max-width:760px) {
+  .cover.returning .coverCopy {width:100%}
+  .returning .soundprint {width:40%;height:100px;opacity:.4}
+  .routePanel {grid-template-columns:minmax(0,1fr);gap:16px}
+  .routeNext {padding:16px 0 0;border:0;border-top:1px solid var(--border)}
+  .routeLinks {margin-top:8px}
+  .roleCounts {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:start}
+  .roleCounts span {display:grid;gap:3px;font-size:13px;line-height:1.4}
+  .historyFilters {grid-template-columns:minmax(0,1fr);gap:0}
+  .pastSession .companyicon {display:none}
+  .pastSession {gap:10px}
+  .historyAction {gap:3px;flex-shrink:0}
+  .historySummary {gap:4px 12px}
+}
+@media (max-width:365px) {
+  .routeActions button {width:100%}
+  .cover.returning .coverCopy {padding-inline:18px}
+}
+.comparisons {margin:16px 0;overflow-wrap:anywhere}
+.comparisons button,.linkedRoles button {margin:0 8px 8px 0;font-size:14px;overflow-wrap:anywhere;max-width:100%;white-space:normal}
+.linkedRoles:not(:empty) {margin:14px 0}
+.linkedRoles button {background:#eff6f3;border:0;color:var(--green)}
+
+.story .storypart > span {color:var(--muted);font-size:12px;letter-spacing:.06em}
+.storyActions .iconbutton {min-width:44px;min-height:44px;color:#873f34}
+.launch .desk > div {min-width:0;overflow-wrap:anywhere}
+.launch .desk > div:nth-child(2) p {
+  display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden
+}
+@media (max-width:480px) {
+  .story .storyActions {display:grid;width:100%;grid-template-columns:1fr 44px;gap:8px}
+  .storyActions .iconbutton {grid-column:2;grid-row:1}
+  .storyActions button:nth-child(2):not(.iconbutton) {grid-column:1/-1}
+  .storyActions button {min-height:44px}
+}
+
+@media (max-width:480px) {
+  .designDialog .sectionhead {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;
+    align-items:center;margin-bottom:10px;padding-block:8px
+  }
+  .designDialog .sectionhead h2 {line-height:1.25;margin:0}
+  .designDialog .sectionhead button {padding-inline:12px;min-height:44px}
+}

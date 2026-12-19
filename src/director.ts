@@ -1,3 +1,4 @@
+import { journey } from './journey';
 import { plannedNext } from './blueprint';
 import { mandate, probe } from './mandate';
 import { profile, evidenceTopic, profiles } from './profiles';
@@ -427,6 +428,9 @@ export function adaptiveTarget(i: Interview, history: Interview[]) {
     .filter(
       (s) =>
         s.opportunityId === i.opportunityId &&
+        !!journey(i.snapshot.opportunity, [s]).latest &&
+        !s.retryOf &&
+        s.focusId === i.focusId &&
         s.status === 'ended' &&
         s.round === i.round &&
         s.language === i.language &&

@@ -30,7 +30,7 @@ for (const zh of [false, true]) for (const width of [320, 390, 1366]) {
         const data = r.request().postDataJSON();
         expect(data.snapshot.opportunity.jd).toBe(task);
         expect(data.snapshot.opportunity.resume).toBe('');
-        if (requests === 1) return r.fulfill({ status: 502, json: { error: 'Synthetic' } });
+        if (requests === 1) return r.fulfill({ status: 502, json: { error: 'Synthetic', stage: 'validation' } });
         const answer = data.turns.find((turn: {speaker:string}) => turn.speaker === 'candidate');
         const item = {
           competency:t('Controls','业务控制'), dimension:'content', requirementId:data.focusId, status:'assessed',
@@ -78,6 +78,11 @@ for (const zh of [false, true]) for (const width of [320, 390, 1366]) {
       await button(t('Review materials & design interview', '核对材料并定制面试')).click();
       const dialog = page.getByRole('dialog');
       await expect(dialog).toContainText(t('Hiring Manager', '用人经理'));
+      await expect(dialog).toHaveAccessibleName(t('Interview materials','面试材料'));
+      await expect.poll(() => dialog.locator('.sectionhead').evaluate(e => {
+        const [heading,close] = Array.from(e.children, node => node.getBoundingClientRect());
+        return heading.right <= close.left && close.bottom >= heading.top && heading.bottom >= close.top;
+      })).toBe(true);
       await capture('consent');
       await dialog.getByRole('checkbox').check();
       await dialog.getByLabel(zh ? /简历全文/ : /Résumé text/).fill('Redacted synthetic copy');
@@ -118,6 +123,7 @@ for (const zh of [false, true]) for (const width of [320, 390, 1366]) {
       page.once('dialog', d => d.accept());
       await request.click();
       await expect(page.locator('.reporthead [role=alert]')).toContainText('502');
+      await expect(page.locator('.reporthead [role=alert]')).toContainText(t('failed verification','未通过校验'));
       await expect(page.locator('.turn.candidate').first()).toContainText(quote);
       expect(requests).toBe(1);
       await capture('recovery');

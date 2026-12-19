@@ -70,7 +70,7 @@ export function AssessmentReview({ assessment, session, zh, rehearse }: {
           const turn = session.turns.find(x => x.id === e.turnId)!;
           return <div key={k} className="reviewQuote" tabIndex={-1} id={`citation-${n}-${k+1}`}>
             <a className="sourcequote" href={'#' + encodeURIComponent(e.turnId)}>
-              {k+1} · {new Date(turn.at).toLocaleTimeString()} · {t('Original answer', '查看原答')}<br />“{e.quote}”
+              {k+1} · {new Date(turn.at).toLocaleTimeString(zh ? 'zh-CN' : 'en-GB')} · {t('Original answer', '查看原答')}<br />“{e.quote}”
             </a>
             {question && session.status === 'ended' &&
               <button type="button" className="textbutton" onClick={() => rehearse(question)}>

@@ -1,3 +1,4 @@
+import { preparation } from './preparation';
 import type { Opportunity, Interview, Story } from './domain';
 import { roleMap } from './roleMap';
 import { journey } from './journey';
@@ -7,20 +8,26 @@ import { ArrowRight } from 'lucide-react';
 export function RoleAnalysis({
   op,
   sessions,
+  addStory,
   stories,
   save,
   zh,
+  open,
   practice,
 }: {
   op: Opportunity;
   sessions: Interview[];
+  addStory?: () => void;
   stories: Story[];
   zh: boolean;
   save: (o: Opportunity) => Promise<void>;
+  open?: (i: Interview) => void;
   practice: (id: string) => void;
 }) {
   const t = (en: string, cn: string) => (zh ? cn : en);
   const groups = roleMap(op, zh);
+  const {topics, done, linked} = preparation(op, sessions, zh, stories, groups);
+  const activity = new Map(topics.map(x=>[x.group.primary.id,x]));
   const { plan: source, latest } = journey(op, sessions);
   const plan = source?.prepared;
   const sections = [
@@ -31,6 +38,11 @@ export function RoleAnalysis({
   return (
     <section className="roleAnalysis">
       <h2>{t('What this role requires', '岗位看重什么')}</h2>
+      {topics.length > 0 && <div className="roleCounts">
+        <span><b>{topics.length}</b>{t(topics.length === 1 ? 'Topic' : 'Topics','主题')}</span>
+        <span><b>{done}</b>{t('Practised individually','已专项作答')}</span>
+        <span><b>{linked}</b>{t('With evidence','已关联材料')}</span>
+      </div>}
       {plan && source && (
         <section className="planLinks briefResult">
           <h3>
@@ -42,7 +54,7 @@ export function RoleAnalysis({
             {source.id === latest?.id
               ? t('Session plan', '本场方案')
               : t('Earlier plan', '往期方案')}{' '}
-            · {new Date(source.created).toLocaleString()} ·{' '}
+            · {new Date(source.created).toLocaleString(zh ? 'zh-CN' : 'en-GB')} ·{' '}
             {t('Fit hypotheses only', '匹配判断有待验证')}
           </p>
           {plan.design.stages.map((s, n) => (
@@ -81,11 +93,18 @@ export function RoleAnalysis({
           return (
             <section className="themeSection" key={kind}>
               <h3>{name}</h3>
-              {rows.map((g) => (
+              {rows.map((g) => {
+                const last = activity.get(g.primary.id)?.last;
+                return (
                 <details className="topic" key={g.primary.id}>
                   <summary>
                     <span>
                       {g.title}
+                      {(activity.get(g.primary.id)?.last || activity.get(g.primary.id)?.linked) &&
+                        <small className="activityFlag">{[
+                          activity.get(g.primary.id)?.last && t('Practised','已专项作答'),
+                          activity.get(g.primary.id)?.linked && t('Evidence linked','已关联材料'),
+                        ].filter(Boolean).join(' · ')}</small>}
                       {g.preference && <small>{g.preference}</small>}
                     </span>
                   </summary>
@@ -103,11 +122,12 @@ export function RoleAnalysis({
                       {t('Practise this topic', '练习此项')}
                       <ArrowRight size={14} />
                     </button>
+                    {last && open && <button className="textbutton" onClick={() => open(last)}>
+                      {t('Review this topic', '回看本项作答')} <ArrowRight size={14}/>
+                    </button>}
                     {g.lines.map((r) => (
                       <div key={r.id}>
-                        {((r === g.primary &&
-                          (op.resume.trim() || stories.length > 0)) ||
-                          r.confirmed) && (
+                        {(r === g.primary || r.confirmed) && (
                           <details className="topicTools">
                             <summary>
                               {t('Link an experience', '关联个人经历')}
@@ -122,6 +142,9 @@ export function RoleAnalysis({
                               save={save}
                               zh={zh}
                             />
+                            {addStory && <button className="textbutton" onClick={addStory}>
+                              {t('Add a story','添加经历')}
+                            </button>}
                             {r.confirmed && (
                               <button
                                 className="textbutton"
@@ -153,7 +176,8 @@ export function RoleAnalysis({
                     ))}
                   </div>
                 </details>
-              ))}
+                );
+              })}
             </section>
           );
         })}

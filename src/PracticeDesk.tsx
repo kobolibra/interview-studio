@@ -11,91 +11,38 @@ export function PracticeDesk({
   zh: boolean;
   open: (s?: Interview) => void;
 }) {
-  const pending = sessions.find((s) => s.status !== 'ended');
-  const latest = pending ?? sessions.find((s) => s.opportunityId === op.id);
-  const target = latest?.snapshot.opportunity ?? op;
+  const latest = sessions.find(s => s.opportunityId === op.id && s.status === 'ended');
+  if (!latest) return null;
+  const target = latest.snapshot.opportunity;
   const n = zh ? 1 : 0;
-  const lines = target.requirements.filter(
-    (r) => r.confirmed && r.kind === 'explicit' && target.jd.includes(r.quote),
-  );
-  const last = latest?.turns.filter((t) => t.speaker === 'interviewer').at(-1);
-  const answer = latest?.turns.filter((t) => t.speaker === 'candidate').at(-1);
-  const q = pending
-    ? last?.text
-    : latest && answer
-      ? (latest.prepared?.design.stages.find(
-          (s) => !latest.turns.some((t) => t.text === s.challenge),
-        )?.challenge ??
-        (latest.prepared
-          ? undefined
-          : probe(latest, answer.text, zh)?.question))
-      : undefined;
+  const answer = latest.turns.filter(t => t.speaker === 'candidate').at(-1);
+  const count = latest.turns.filter(t => t.speaker === 'candidate' && t.text.trim()).length;
+  const q = answer && !latest.prepared ? probe(latest, answer.text, zh)?.question : undefined;
   return (
     <section className="desk">
       <div>
         <span className="eyebrow">
-          {pending
-            ? zh
-              ? '继续上次面试'
-              : 'IN PROGRESS'
-            : latest
-              ? zh
-                ? '最近复盘'
-                : 'LAST SESSION'
-              : zh
-                ? '当前岗位'
-                : 'CURRENT ROLE'}
+          {zh ? '最近复盘' : 'LAST SESSION'}
         </span>
         <h2>{target.role}</h2>
         <p>
           {target.company} ·{' '}
           {latest?.prepared?.design.jobFunction ??
             mandate(target)?.label[n] ??
-            target.domain}
+            (zh && target.domain === 'General professional' ? '通用岗位' : target.domain)}
         </p>
         <button className="primary" onClick={() => open(latest)}>
-          {pending
-            ? zh
-              ? '继续训练'
-              : 'Resume session'
-            : latest
-              ? zh
-                ? '查看复盘'
-                : 'Review session'
-              : zh
-                ? '开始训练'
-                : 'Enter the studio'}
+          {zh ? '查看复盘' : 'Review session'}
         </button>
       </div>
       <div>
         <span className="eyebrow">
-          {q
-            ? pending
-              ? zh
-                ? '最近一问'
-                : 'LAST QUESTION'
-              : zh
-                ? '建议追问'
-                : 'PRACTICE NEXT'
-            : zh
-              ? '岗位原文'
-              : 'ROLE EVIDENCE'}
+          {q ? (zh ? '建议追问' : 'PRACTICE NEXT') : (zh ? '最近作答' : 'LAST ANSWER')}
         </span>
-        <p>
-          {q ??
-            latest?.prepared?.documents.jd.split(/\n/)[0] ??
-            lines[0]?.quote ??
-            (zh
-              ? '可在岗位分析中选择下一次练习的重点。'
-              : 'Select a topic in Opportunities for your next drill.')}
-        </p>
+        <p>{q ?? answer?.text ?? (zh ? '这场训练没有作答。' : 'No answer recorded.')}</p>
         <small>
-          {latest?.prepared
-            ? latest.prepared.design.stages.length +
-              (zh ? ' 个阶段' : ' stages')
-            : lines.length + (zh ? ' 条已选职责' : ' selected topics')}{' '}
-          · {latest?.turns.filter((t) => t.speaker === 'candidate').length ?? 0}{' '}
-          {zh ? '次作答' : 'answers'}
+          {new Date(latest.created).toLocaleDateString(zh ? 'zh-CN' : 'en-GB')} · {count}
+          {zh ? ' 次作答' : count === 1 ? ' answer' : ' answers'}
         </small>
       </div>
     </section>

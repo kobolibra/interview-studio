@@ -8,8 +8,6 @@ import {
   currentSession,
   journey,
   roleMaterials,
-  sessionLabel,
-  resumeLabel,
 } from './journey';
 import { DesignPanel, DesignReport, sharing } from './DesignPanel';
 import { Launch, MaterialBrief, Steps } from './Launch';
@@ -18,7 +16,7 @@ import { profile, general, evidenceTopic } from './profiles';
 import { VoiceReport } from './VoiceReport';
 import { ReviewGuide } from './ReviewGuide';
 import { adaptiveTarget, nextQuestion, reviewSignals } from './director';
-import { Comparisons } from './evidence';
+import { History } from './History';
 import { GatewayStatus, useGateway } from './Gateway';
 import { providerInput, consentText } from './privacy';
 import React, { useEffect, useRef, useState } from 'react';
@@ -47,6 +45,7 @@ import {
   Search,
 } from 'lucide-react';
 import {
+  changeStory,
   BackupConflict,
   guest,
   db,
@@ -67,9 +66,10 @@ import {
 } from './domain';
 import { LiveInterview, type LiveState } from './live';
 import { extractDocument } from './import-document';
-import { verifyAssessment, type Assessment } from './assessment';
+import { assessmentFailure, verifyAssessment, type Assessment } from './assessment';
 import './style.css';
 import './launch.css';
+import './refine.css';
 const nav = [
   ['Overview', LayoutDashboard],
   ['Opportunities', BriefcaseBusiness],
@@ -88,13 +88,16 @@ function App() {
     [stories, setStories] = useState<Story[]>([]),
     [sessions, setSessions] = useState<Interview[]>([]),
     [selected, setSelected] = useState<string>(''),
-    [modal, setModal] = useState<'story' | null>(null),
+    [modal, setModal] = useState<'story' | Story | null>(null),
     [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
     [locale, setLocale] = useState(
       localStorage.getItem('ui-language') || 'English',
     ),
     [filter, setFilter] = useState(''),
+    [historyRole, setHistoryRole] = useState(''),
+    [historyType, setHistoryType] = useState('all'),
+    [historyReturn, setHistoryReturn] = useState(''),
     [active, setActive] = useState<Interview | null>(null),
     [report, setReport] = useState<Interview | null>(null);
   const zh = locale === '中文';
@@ -102,6 +105,10 @@ function App() {
     document.documentElement.lang = zh ? 'zh-CN' : 'en';
   }, [zh]);
   useEffect(() => {
+    if (page === 'Performance' && !report && document.activeElement?.matches('.pastSession')) {
+      document.activeElement.scrollIntoView({block: 'center'});
+      return;
+    }
     window.scrollTo(0, 0);
   }, [page, editor, rawOps.length, active?.id, report?.id]);
   const t = (en: string, cn: string) => (zh ? cn : en);
@@ -121,6 +128,7 @@ function App() {
     setOps(roles);
     setStories(stories);
     setSessions(history);
+    setHistoryRole(id => history.some(s => s.opportunityId === id) ? id : '');
   };
   useEffect(() => {
     refresh().catch(() =>
@@ -296,6 +304,11 @@ function App() {
     setInitialFocus('');
     setEditor(p === 'Studio' && !op ? 'new' : null);
     if (p === 'Studio') origin.current = 'Overview';
+    if (p !== 'Performance') {
+      setHistoryRole('');
+      setHistoryType('all');
+      setHistoryReturn('');
+    }
     setPage(p);
     setReport(null);
     setNotice('');
@@ -467,6 +480,8 @@ function App() {
           )}
           {page === 'Overview' && (
             <Launch
+              stories={stories}
+              practice={(id) => op && setupRole(op,id)}
               ops={ops}
               op={op}
               sessions={sessions}
@@ -530,6 +545,7 @@ function App() {
                       sessions={sessions}
                       stories={stories}
                       zh={zh}
+                      addStory={() => setModal('story')}
                       edit={() => beginRole(op)}
                       open={openSession}
                       start={(id) => setupRole(op, id)}
@@ -743,38 +759,15 @@ function App() {
                   }}
                 />
               ) : sessions.length ? (
-                <div>
-                  <Comparisons sessions={sessions} zh={zh} />
-                  {sessions.map((s) => (
-                    <button
-                      className="oprow"
-                      key={s.id}
-                      onClick={() => openSession(s)}
-                    >
-                      <span className="companyicon">
-                        <AudioLines size={20} />
-                      </span>
-                      <div>
-                        <strong>
-                          {s.snapshot.opportunity.company} ·{' '}
-                          {s.snapshot.opportunity.role}
-                        </strong>
-                        <small>
-                          {new Date(s.created).toLocaleString()} · {s.mode} ·{' '}
-                          {sessionLabel(s, t)} · {resumeLabel(s, t)}
-                        </small>
-                      </div>
-                      <span className="tag">
-                        {
-                          s.turns.filter((t) => t.speaker === 'candidate')
-                            .length
-                        }{' '}
-                        {t('answers', '次作答')}
-                      </span>
-                      <ChevronRight size={16} />
-                    </button>
-                  ))}
-                </div>
+                <History sessions={sessions} zh={zh}
+                  role={historyRole} setRole={setHistoryRole}
+                  filter={historyType} setFilter={setHistoryType}
+                  returnId={historyReturn}
+                  open={s => {
+                    setHistoryReturn(s.id);
+                    openSession(s);
+                  }}
+                />
               ) : (
                 <Empty
                   icon={<ChartNoAxesCombined />}
@@ -817,14 +810,14 @@ function App() {
                   <div className="search">
                     <Search size={17} />
                     <input
-                      aria-label="Search stories"
+                      aria-label={t('Search stories','搜索经历')}
                       placeholder={t('Search your story bank', '搜索经历库')}
                       value={filter}
                       onChange={(e) => setFilter(e.target.value)}
                     />
                   </div>
                   <span className="tag">
-                    STAR(R) · {stories.length} stories
+                    {zh ? '已确认' : 'Confirmed'} · {stories.filter(s => s.confirmed).length} / {stories.length}
                   </span>
                 </div>
               )}
@@ -842,10 +835,19 @@ function App() {
                       <div className="sectionhead">
                         <h2>{s.title}</h2>
                         <span className="tag">
-                          {s.confirmed ? 'Confirmed' : 'Needs confirmation'} · v
+                          {s.confirmed ? t('Confirmed','已确认') : t('Needs confirmation','待确认')} · v
                           {s.version}
                         </span>
                       </div>
+                      {s.confirmed && (
+                        <div className="linkedRoles">
+                          {ops.filter(o => o.requirements.some(r => r.storyId === s.id && r.confirmed))
+                            .map(o => <button key={o.id} onClick={() => {
+                              setSelected(o.id);
+                              go('Opportunities');
+                            }}>{o.company} · {o.role} <ChevronRight size={15}/></button>)}
+                        </div>
+                      )}
                       {(
                         [
                           'situation',
@@ -854,42 +856,51 @@ function App() {
                           'result',
                           'reflection',
                         ] as const
-                      ).map((k) => (
+                      ).filter(k => s[k].trim()).map((k) => (
                         <div className="storypart" key={k}>
-                          <span>{k}</span>
-                          <p>{s[k] || 'Not provided'}</p>
+                          <span>{storyLabel(k,zh)}</span>
+                          <p>{s[k]}</p>
                         </div>
                       ))}
                       <div className="sectionhead">
-                        <small>Source: {s.source}</small>
-                        <div className="actions">
+                        <small>{t('Source','来源')} · {s.source}</small>
+                        <div className="actions storyActions">
+                          <button onClick={() => setModal(s)}>{t('Edit story','编辑经历')}</button>
                           {!s.confirmed && (
                             <button
                               onClick={async () => {
-                                await db.stories.put({
-                                  ...s,
-                                  confirmed: true,
-                                  version: s.version + 1,
-                                  updated: Date.now(),
-                                });
-                                refresh();
+                                try {
+                                  await changeStory(s, {
+                                    ...s,
+                                    confirmed: true,
+                                    version: s.version + 1,
+                                    updated: Date.now(),
+                                  });
+                                  await refresh();
+                                } catch {
+                                  setError(t('Could not confirm the story. Refresh and try again.', '确认失败，请刷新后重试。'));
+                                }
                               }}
                             >
                               <Check size={15} />
-                              Confirm my experience
+                              {t('Confirm my experience','确认这段经历')}
                             </button>
                           )}
                           <button
                             className="iconbutton"
-                            aria-label="Delete story"
+                            aria-label={t('Delete story','删除经历')}
                             onClick={async () => {
                               if (
                                 confirm(
-                                  'Delete this story? Session snapshots remain.',
+                                  t('Delete this story and its current role links? Session snapshots remain.', '删除这段经历和当前岗位关联？历史训练快照会保留。'),
                                 )
                               ) {
-                                await db.stories.delete(s.id);
-                                refresh();
+                                try {
+                                  await changeStory(s);
+                                  await refresh();
+                                } catch {
+                                  setError(t('Could not delete the story. Refresh and try again.', '删除失败，请刷新后重试。'));
+                                }
                               }
                             }}
                           >
@@ -969,6 +980,10 @@ function App() {
                   )}
                 </div>
                 <h2>{t('Your data', '你的数据')}</h2>
+                <p className="storageScope">{guest ? t('Guest workspace','访客工作区') : t('Private workspace','个人工作区')} · {zh ? ops.length+' 个岗位' : ops.length+(ops.length===1?' role':' roles')} ·{' '}
+                  {zh ? stories.length+' 段经历' : stories.length+(stories.length===1?' story':' stories')} ·{' '}
+                  {zh ? sessions.length+' 场训练' : sessions.length+(sessions.length===1?' session':' sessions')}
+                </p>
                 <p>
                   {t(
                     'Stored in this browser’s IndexedDB. Export a backup before clearing browser data. Full backups include unsent drafts and sensitive data. They are unencrypted. Imports cannot overwrite changed records.',
@@ -1039,7 +1054,7 @@ function App() {
                       ) {
                         await deleteData();
                         await refresh();
-                        setNotice('Local data deleted.');
+                        setNotice(t('Local data deleted.', '本机数据已删除。'));
                       }
                     }}
                   >
@@ -1052,18 +1067,29 @@ function App() {
           )}
         </main>
         <footer>
-          Next Journey <span>Interview Studio · 2026.12.15</span>
+          Next Journey <span>Interview Studio</span>
         </footer>
       </div>
       {modal && (
         <Modal
-          title={t('Capture an experience', '记录真实经历')}
-          close={() => setModal(null)}
+          title={modal === 'story' ? t('Capture an experience', '记录真实经历') : t('Edit story','编辑经历')}
+          closeLabel={t('Close dialog','关闭对话框')}
+          changed={() => { dirty.current = true; }}
+          close={() => {
+            if (!discard()) return;
+            dirty.current = false;
+            setModal(null);
+          }}
         >
           <StoryForm
+            zh={zh}
+            initial={modal === 'story' ? undefined : modal}
             save={async (s) => {
-              await db.stories.put(s);
+              if (modal === 'story') await db.stories.add(s);
+              else await changeStory(modal, s);
               await refresh();
+              dirty.current = false;
+              setFilter('');
               setModal(null);
             }}
           />
@@ -1117,12 +1143,16 @@ function Empty({
   );
 }
 function Modal({
+  changed,
+  closeLabel,
   title,
   close,
   children,
 }: {
   title: string;
   close: () => void;
+  closeLabel: string;
+  changed: () => void;
   children: React.ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -1130,12 +1160,13 @@ function Modal({
     ref.current?.showModal();
   }, []);
   return (
-    <dialog ref={ref} onCancel={close}>
+    <dialog ref={ref} aria-labelledby="story-dialog-title" onChange={changed}
+      onCancel={e => { e.preventDefault(); close(); }}>
       <div className="sectionhead">
-        <h2>{title}</h2>
+        <h2 id="story-dialog-title">{title}</h2>
         <button
           className="iconbutton"
-          aria-label="Close dialog"
+          aria-label={closeLabel}
           onClick={close}
         >
           <X size={20} />
@@ -1379,14 +1410,24 @@ function RoleEditor({
     </form>
   );
 }
-function StoryForm({ save }: { save: (s: Story) => Promise<void> }) {
+function storyLabel(k: string, zh: boolean) {
+  const labels: Record<string,string> = {situation:'情境',task:'任务',action:'我的行动',result:'结果',reflection:'反思'};
+  return zh ? labels[k] : k.toUpperCase();
+}
+function StoryForm({ save, zh, initial }: { save: (s: Story) => Promise<void>; zh:boolean; initial?:Story }) {
+  const t = (en:string,cn:string) => zh ? cn : en;
+  const [failed,setFailed] = useState(false);
+  const [busy,setBusy] = useState(false);
   return (
     <form
       onSubmit={async (e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
-        await save({
-          id: uid(),
+        if (busy) return;
+        setBusy(true);
+        try {
+          await save({
+          id: initial?.id ?? uid(),
           title: String(f.get('title')),
           situation: String(f.get('situation')),
           task: String(f.get('task')),
@@ -1395,20 +1436,23 @@ function StoryForm({ save }: { save: (s: Story) => Promise<void> }) {
           reflection: String(f.get('reflection')),
           source: String(f.get('source')),
           confirmed: f.get('confirmed') === 'on',
-          version: 1,
+          version: (initial?.version ?? 0) + 1,
           updated: Date.now(),
-        });
+          });
+        } catch { setFailed(true); setBusy(false); }
       }}
     >
+      {initial && <p className="mapNote">{t('Confirm again to keep current role links. Saving as a draft removes them. Past interviews stay unchanged.', '重新确认可保留当前岗位关联。保存为待确认时会解除关联，历史面试不变。')}</p>}
+      {failed && <p role="alert">{t('Could not save. Check for changes in another tab or unavailable storage.', '保存失败，请检查其他标签页是否有改动或本机存储是否可用。')}</p>}
       <label>
-        Story title
-        <input name="title" required autoFocus maxLength={200} />
+        {t('Story title','经历标题')}
+        <input name="title" defaultValue={initial?.title} required autoFocus maxLength={200} />
       </label>
-      {['situation', 'task', 'action', 'result', 'reflection'].map((k) => (
+      {(['situation', 'task', 'action', 'result', 'reflection'] as const).map((k) => (
         <label key={k}>
-          {k.toUpperCase()}
+          {storyLabel(k,zh)}
           <textarea
-            name={k}
+            name={k} defaultValue={initial?.[k]}
             rows={2}
             maxLength={10000}
             required={k === 'action'}
@@ -1416,18 +1460,17 @@ function StoryForm({ save }: { save: (s: Story) => Promise<void> }) {
         </label>
       ))}
       <label>
-        Source / provenance
+        {t('Source / provenance','经历来源')}
         <input
-          name="source"
+          name="source" defaultValue={initial?.source}
           required
-          placeholder="Personal recollection, project record, review…"
+          placeholder={t('Personal recollection, project record, review…','个人回忆、项目记录、工作复盘…')}
         />
       </label>
       <label className="checklabel">
-        <input type="checkbox" name="confirmed" />I confirm this describes my
-        actual experience.
+        <input type="checkbox" name="confirmed" />{t('I confirm this describes my actual experience.', '我确认这是我的真实经历。')}
       </label>
-      <button className="primary">Save story</button>
+      <button className="primary" disabled={busy}>{t('Save story','保存经历')}</button>
     </form>
   );
 }
@@ -1447,6 +1490,7 @@ function Setup({
   const gateway = useGateway();
 
   const [focus, setFocus] = useState(initialFocus);
+  const [mode, setMode] = useState(initialFocus ? 'Focused Drill' : 'Full Simulation');
   const zh = t('en', 'zh') === 'zh';
   const [pressure, setPressure] = useState('Balanced');
   const [feedback, setFeedback] = useState(zh ? '中文' : 'English');
@@ -1461,7 +1505,10 @@ function Setup({
   if (explicit && !choices.includes(explicit)) choices.push(explicit);
   const selectedLine = choices.find((r) => r.id === focus);
   useEffect(() => {
-    if (!selectedLine) setFocus('');
+    if (!selectedLine) {
+      setFocus('');
+      if (mode === 'Focused Drill') setMode('Full Simulation');
+    }
   }, [application.jd]);
   return (
     <div className="setupgrid">
@@ -1499,7 +1546,10 @@ function Setup({
           <select
             name="focusId"
             value={selectedLine?.id ?? ''}
-            onChange={(e) => setFocus(e.target.value)}
+            onChange={(e) => {
+              setFocus(e.target.value);
+              if (!e.target.value && mode === 'Focused Drill') setMode('Full Simulation');
+            }}
           >
             <option value="">{t('Whole role', '岗位全貌')}</option>
             {choices.map((r) => (
@@ -1519,7 +1569,7 @@ function Setup({
             {t('Practice mode', '训练模式')}
             <select
               name="mode"
-              defaultValue={initialFocus ? 'Focused Drill' : 'Full Simulation'}
+              value={mode} onChange={e=>setMode(e.target.value)}
             >
               {[
                 'Full Simulation',
@@ -1528,7 +1578,7 @@ function Setup({
                 'Story Rehearsal',
                 'Adaptive Practice',
               ].map((x) => (
-                <option key={x} value={x}>
+                <option key={x} value={x} disabled={x === 'Focused Drill' && !selectedLine}>
                   {settingLabel(x, t)}
                 </option>
               ))}
@@ -1564,12 +1614,20 @@ function Setup({
           </label>
           <label>
             {t('Interview language', '面试语言')}
-            <select name="language">
+            <select name="language" defaultValue={zh ? '中文' : 'English'}>
               <option>English</option>
               <option>中文</option>
             </select>
           </label>
         </div>
+        <p className="modeHint" role="status">
+          {mode === 'Coaching' ? t('Request a cue while you practise. Try answering first.', '练习时可主动查看提示，建议先尝试独立作答。')
+            : mode === 'Story Rehearsal' ? t('Prepare one example. Separate your decisions from the team’s work.', '准备一个案例，分清个人决策和团队成果。')
+            : mode === 'Adaptive Practice' ? t('Revisit gaps from comparable practice when available.', '有可比训练时，回到之前没有讲清的细节。')
+            : mode === 'Focused Drill' ? selectedLine ? t('Stay with the selected topic and its follow-ups.', '围绕选中的主题作答并接受追问。') :
+              t('Select a practice focus above to target a specific JD excerpt.', '在上方选择训练重点，可指定具体的岗位原文。')
+            : t('Answer without coaching cues. Review your decisions afterwards.', '先独立作答，结束后回看自己的决策依据。')}
+        </p>
         <details className="setupMore">
           <summary>
             {t('Pressure & feedback language', '压力等级与反馈语言')} · {zh
@@ -2200,8 +2258,8 @@ function SessionPanel({
           {current.turns.map((t) => (
             <div className={`turn ${t.speaker}`} key={t.id}>
               <span>
-                {t.speaker === 'candidate' ? 'YOU' : 'INTERVIEWER'}
-                <small>{new Date(t.at).toLocaleTimeString()}</small>
+                {t.speaker === 'candidate' ? (zh ? '你' : 'YOU') : (zh ? '面试官' : 'INTERVIEWER')}
+                <small>{new Date(t.at).toLocaleTimeString(zh ? 'zh-CN' : 'en-GB')}</small>
               </span>
               <p>{t.text}</p>
             </div>
@@ -2365,6 +2423,8 @@ function Report({
         throw Error('HTTP ' + r.status + ' · ' + t('Invalid assessment response. No score saved.', '评估响应无效，未保存评分。'));
       }
       if (r.status === 429) throw Error(t('Quota reached. No automatic retry.', '额度受限，未自动重试。'));
+      if (r.status === 502) throw Error('HTTP 502 · ' + assessmentFailure(d?.stage, zh) +
+        t(' Your answers are saved. Retry manually or review the transcript.', '原答已保存。可手动重试或直接查看问答。'));
       if (!r.ok) throw Error('HTTP ' + r.status + ' · ' + t('Assessment unavailable. Your answers are saved. You can retry or review the transcript.', '评估不可用，原答已保存。可手动重试或直接查看问答。'));
       let verified: Assessment;
       try {
@@ -2527,7 +2587,7 @@ function Report({
                       ? '你'
                       : '面试官'
                     : t.speaker}
-                  <small>{new Date(t.at).toLocaleTimeString()}</small>
+                  <small>{new Date(t.at).toLocaleTimeString(zh ? 'zh-CN' : 'en-GB')}</small>
                 </span>
                 <div>
                   <p>{t.text}</p>

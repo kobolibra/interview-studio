@@ -1,3 +1,5 @@
+import { Route } from './Route';
+import { settingLabel } from './settingLabel';
 import { levelLabel, journey, sessionLabel, resumeLabel } from './journey';
 import {
   ArrowRight,
@@ -12,7 +14,7 @@ import {
   LockKeyhole,
 } from 'lucide-react';
 import { guest } from './db';
-import type { Interview, Opportunity } from './domain';
+import type { Interview, Opportunity, Story } from './domain';
 import { PracticeDesk } from './PracticeDesk';
 
 type Words = (a: string, b: string) => string;
@@ -90,6 +92,7 @@ export function Steps({
   );
 }
 export function Launch({
+  stories, practice,
   ops,
   op,
   sessions,
@@ -100,6 +103,7 @@ export function Launch({
   t,
   zh,
 }: {
+  stories: Story[]; practice: (id:string) => void;
   ops: Opportunity[];
   op?: Opportunity;
   sessions: Interview[];
@@ -117,7 +121,7 @@ export function Launch({
     .slice(0, 4);
   return (
     <div className="launch">
-      <section className="cover">
+      <section className={op ? "cover returning" : "cover"}>
         <Wave />
         <div className="coverCopy">
           <div className="coverLabel">
@@ -125,7 +129,7 @@ export function Launch({
           </div>
           <h1>
             {op
-              ? t('Your next interview', '下一场面试')
+              ? (pending ? t('Continue your interview', '继续上次面试') : t('Your next interview', '下一场面试'))
               : zh
                 ? <>为目标岗位，<wbr />准备一场面试。</>
                 : 'Practice for the role you want.'}
@@ -155,7 +159,7 @@ export function Launch({
                 {t('Resume session', '继续训练')}
                 <ArrowRight size={17} />
               </button>
-            ) : guest ? (
+            ) : guest && !op ? (
               <a className="bright" href="/auth/google">
                 <LockKeyhole size={16} />
                 {t('Sign in for AI interview', '登录开始 AI 面试')}
@@ -163,11 +167,11 @@ export function Launch({
               </a>
             ) : (
               <button className="bright" onClick={start}>
-                {t('Prepare interview', '准备面试')}
+                {guest ? t('Local practice', '本地练习') : t('Prepare interview', '准备面试')}
                 <ArrowRight size={17} />
               </button>
             )}
-            {guest && !pending && (
+            {guest && !op && !pending && (
               <button onClick={start}>{t('Local practice', '本地练习')}</button>
             )}
             {op && (
@@ -192,6 +196,8 @@ export function Launch({
           </small>
         </div>
       </section>
+      {op && <Route op={op} stories={stories} sessions={sessions} zh={zh}
+        pending={pending} practice={practice} details={() => select(op.id, true)} />}
       {op && current?.latest && !pending && (
         <PracticeDesk zh={zh} op={op} sessions={[current.latest]} open={open} />
       )}
@@ -208,8 +214,8 @@ export function Launch({
             ],
             [
               AudioLines,
-              t('Design your interview', '定制面试'),
-              t(
+              guest ? t('Choose a topic','选择练习主题') : t('Design your interview', '定制面试'),
+              guest ? t('Practise by text with local prompts. Sign in for AI options.', '在本机用文字练习和规则追问。登录后可查看 AI 选项。') : t(
                 'Choose a round and language. Check the exact text before Gemini receives it.',
                 '设置轮次和语言，发送给 Gemini 前逐项核对材料。',
               ),
@@ -265,7 +271,7 @@ export function Launch({
                   <span>
                     {s.snapshot.opportunity.role}
                     <small>
-                      {s.round} ·{' '}
+                      {settingLabel(s.round, t, true)} ·{' '}
                       {new Date(s.created).toLocaleDateString(
                         zh ? 'zh-CN' : 'en-GB',
                       )}

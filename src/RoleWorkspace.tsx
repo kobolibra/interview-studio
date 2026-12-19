@@ -1,3 +1,4 @@
+import { settingLabel } from './settingLabel';
 import { useState } from 'react';
 import { ArrowRight, ArrowUpRight, Trash2 } from 'lucide-react';
 import { uid, type Interview, type Story, type Opportunity } from './domain';
@@ -7,6 +8,7 @@ type Words = (a: string, b: string) => string;
 export function RoleWorkspace({
   op,
   sessions,
+  addStory,
   stories,
   zh,
   edit,
@@ -17,6 +19,7 @@ export function RoleWorkspace({
 }: {
   op: Opportunity;
   sessions: Interview[];
+  addStory?: () => void;
   stories: Story[];
   zh: boolean;
   edit: () => void;
@@ -63,6 +66,8 @@ export function RoleWorkspace({
           sessions={history}
           stories={stories}
           zh={zh}
+          addStory={addStory}
+          open={open}
           practice={start}
           save={save}
         />
@@ -77,7 +82,7 @@ export function RoleWorkspace({
             <summary>
               {label} ·{' '}
               {value.trim()
-                ? value.length.toLocaleString() + t(' characters', ' 字')
+                ? value.length.toLocaleString(zh ? 'zh-CN' : 'en-GB') + t(' characters', ' 字')
                 : t('Empty', '空')}
             </summary>
             <div className="sourcequote">{value}</div>
@@ -134,7 +139,7 @@ export function RoleWorkspace({
             <button key={i.id} onClick={() => open(i)}>
               <span>
                 <strong>
-                  {i.retryOf ? t('Retry', '同题重练') : i.round} ·{' '}
+                  {i.retryOf ? t('Retry', '同题重练') : settingLabel(i.round,t,true)} ·{' '}
                   {sessionLabel(i, t)}
                 </strong>
                 <small>
@@ -175,7 +180,7 @@ function Dossier({
         <div>
           <div className="eyebrow">
             {t('ROLE DETAILS', '岗位详情')} ·{' '}
-            {new Date(op.created).toLocaleDateString()}
+            {new Date(op.created).toLocaleDateString(t('en-GB', 'zh-CN'))}
           </div>
           <h2>{op.role}</h2>
           <p>

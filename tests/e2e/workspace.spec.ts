@@ -85,7 +85,7 @@ test('local preparation, practice, review and persistence', async ({
   });
   await page.reload();
   await page.getByRole('button', { name: 'Performance', exact: true }).click();
-  await expect(page.getByText('Transaction Banking Manager')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Benchmark Bank · Transaction Banking Manager/ })).toBeVisible();
   expect(errors).toEqual([]);
   expect(
     await page.evaluate(
@@ -482,7 +482,8 @@ test('bilingual role analysis goes directly to a drill without any JD checklist'
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  await expect(page.locator('.topic[open] button')).toHaveCount(1);
+  await expect(page.locator('.topic[open]').getByRole('button')).toHaveCount(1);
+  await expect(page.locator('.topic[open] .topicTools')).toHaveCount(1);
   await click('原始材料');
   await expect(page.locator('.workspaceFiles .sourcequote').first()).toHaveText(
     bilingual,

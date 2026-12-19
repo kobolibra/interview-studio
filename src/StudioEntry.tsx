@@ -1,7 +1,7 @@
 import { settingLabel } from './settingLabel';
 import { ArrowRight, History } from 'lucide-react';
 import type { Interview, Opportunity } from './domain';
-import { sessionLabel, resumeLabel } from './journey';
+import { journey, sessionLabel, resumeLabel } from './journey';
 
 export function StudioEntry({
   selected,
@@ -23,7 +23,7 @@ export function StudioEntry({
   setup: (o: Opportunity) => void;
 }) {
   const completed = sessions.find((s) =>
-    s.opportunityId === selected.id && s.status === 'ended');
+    s.status === 'ended' && !!journey(selected, [s]).latest);
   return (
     <div className="studioEntry">
       {latest && (

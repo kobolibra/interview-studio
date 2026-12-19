@@ -32,11 +32,11 @@ jobs:
       - run: npm ci --include=optional
       - run: npm run build
 
-      - name: Verify bilingual text journeys in preinstalled Chrome
+      - name: Verify bilingual journeys and simulated audio in preinstalled Chrome
         run: |
           test -x "$CHROMIUM_PATH"
           "$CHROMIUM_PATH" --version
-          ./node_modules/.bin/playwright test tests/e2e/{experience,launch,workspace,design,accessibility}.spec.ts --project=desktop-chrome --workers=1 --reporter=line
+          ./node_modules/.bin/playwright test tests/e2e/{preparation,experience,launch,workspace,design,accessibility,voice,device}.spec.ts --project=desktop-chrome --workers=1 --reporter=line
       - name: Exercise the production guest build without API access
         run: |
           ./node_modules/.bin/vite preview --host 127.0.0.1 --strictPort &
