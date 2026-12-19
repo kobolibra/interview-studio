@@ -22,7 +22,7 @@ for(const width of [320,390,1366]) for(const zh of [false,true]){
  assert.match(res.headers()['cache-control'],/no-store/);
  assert.ok(res.headers()['content-security-policy']);
  await button('中文').waitFor();
- assert.ok(resources.has('/assets/index-BFvXK5Ca.js'));assert.ok(resources.has('/assets/index-Bdi1ndww.css'));
+ assert.ok(resources.has('/assets/index-XNuNF2wq.js'));assert.ok(resources.has('/assets/index-QVcA5zl2.css'));
  if(zh)await button('中文').click();
  await shot('home');
  await button(t('Local practice','本地练习')).click();
@@ -54,7 +54,15 @@ for(const width of [320,390,1366]) for(const zh of [false,true]){
  await button(t('Pause','暂停')).click();await button(t('Save & leave','保存并离开')).click();
  await page.locator('.continueRow').waitFor();await page.reload();
  await button(t('Resume session','继续训练')).click();
- assert.equal(await answer.inputValue(),draft);await shot('resume');
+ assert.equal(await answer.inputValue(),draft);
+ assert((await page.locator('.studiobar').innerText()).includes(t('Hiring Manager','用人经理')));
+ if(width<600){
+ const submit=await button(t('Save response & continue','提交回答并继续')).boundingBox();
+ const nav=await page.locator('.sidebar').boundingBox();
+ const gap=nav.y-submit.y-submit.height;
+ console.log('LIVE GAP',id,gap);assert(gap>=0&&submit.y>=0);
+ }
+ await shot('resume');
  await button(t('Save response & continue','提交回答并继续')).click();
  await button(t('End & review','结束并复盘')).click();
  await page.locator('.reporthead').waitFor();await shot('review');
