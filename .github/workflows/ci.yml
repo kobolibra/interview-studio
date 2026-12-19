@@ -36,6 +36,10 @@ jobs:
         run: |
           for shot in test-results/screens/*.png; do
             echo "SHOT_START $(basename "$shot")"
+            case "$shot" in
+              *-320-*|*-390-*|*-1366-*) ;;
+              *) sips -s format jpeg -s formatOptions 78 -Z 1000 "$shot" --out /tmp/check.jpg >/dev/null; shot=/tmp/check.jpg ;;
+            esac
             base64 -i "$shot" | tr -d '\n' | fold -w 3000
             echo
             echo SHOT_END

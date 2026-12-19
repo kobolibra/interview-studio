@@ -25,9 +25,9 @@ const topics: Topic[] = [
     '项目交付',
   ],
   [
-    /tight controls|front.to.back controls|控制.*流程|严格控制/i,
-    'Process redesign and front-to-back controls',
-    '流程改造与端到端控制',
+    /tight controls.*front.to.back|front.to.back controls|从前到后严格控制/i,
+    'Front-to-back controls',
+    '端到端控制',
   ],
   [
     /collaborat.*stakeholders|与.*利益相关者.*合作/i,

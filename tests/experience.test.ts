@@ -95,3 +95,9 @@ it('preserves approved text while removing the title and labels from AI citation
   expect([...interviewSources(input).jd.values()]).toEqual(['Review daily controls.']);
   expect(input.documents.jd).toBe(jd);
 });
+
+it('does not infer redesign or end-to-end scope from a control review', () => {
+  const o = fixture().snapshot.opportunity;
+  const jd = '审核业务控制流程。';
+  expect(roleMap({ ...o, jd, requirements: extractRequirements(jd) }, true)[0].title).toBe(jd);
+});

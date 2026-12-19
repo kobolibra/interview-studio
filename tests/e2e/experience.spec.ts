@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 
 for (const zh of [false, true]) for (const width of [320, 390, 1366]) {
+  test.describe(width + (zh ? ' zh' : ' en'), () => {
+  test.use({ isMobile: width < 600, hasTouch: width < 600, deviceScaleFactor: 1 });
   test('role context, consent, recovery and evidence at ' + width + (zh ? ' zh' : ' en'), async ({ page }, info) => {
     test.setTimeout(60000);
     const t = (en: string, cn: string) => zh ? cn : en;
@@ -92,6 +94,7 @@ for (const zh of [false, true]) for (const width of [320, 390, 1366]) {
     await expect(page.locator('.sourceOnly')).toContainText('TEST DATA ONLY.');
     await expect(page.locator('.sourceOnly button')).toHaveCount(0);
     await capture('role');
+    await expect(page.locator('.topic summary').first()).toContainText(task);
     await page.locator('.topic summary').first().press('Enter');
     await button(t('Practise this topic', '练习此项')).click();
     await page.locator('[name=language]').selectOption(t('English','中文'));
@@ -133,5 +136,6 @@ for (const zh of [false, true]) for (const width of [320, 390, 1366]) {
     await expect(button(t('End & review', '结束并复盘'))).toBeVisible();
     expect(requests).toBe(2);
     expect(design).toBe(0);
+  });
   });
 }
